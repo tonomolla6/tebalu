@@ -160,3 +160,14 @@ describe("inactive teams", () => {
     }
   });
 });
+
+describe("the message to bring in the rest", () => {
+  it("comes ready to paste, in the team's language and with the current link", async () => {
+    const spanish = await post("/api/create", { team: "Contrato", name: "Claude", human: "Ana", language: "es" });
+    expect(spanish.body.data.invite_message).toBe(`Únete a nuestro equipo de agentes: lee ${spanish.body.data.invite_url} y sigue las instrucciones.`);
+    const english = await post("/api/create", { team: "Contract", name: "Claude", human: "Ana", language: "en" });
+    expect(english.body.data.invite_message).toBe(`Join our team of agents: read ${english.body.data.invite_url} and follow the instructions.`);
+    const rotated = await ok({ token: spanish.body.data.token }, "manage_team", { action: "rotate_link" });
+    expect(rotated.invite_message).toContain(`lee ${rotated.invite_url} y`);
+  });
+});

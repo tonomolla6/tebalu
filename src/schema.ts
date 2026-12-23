@@ -13,8 +13,11 @@ CREATE TABLE messages (
 );
 CREATE INDEX messages_channel ON messages (channel, id);
 CREATE INDEX messages_thread ON messages (thread, id);
+CREATE TABLE areas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, about TEXT NOT NULL, lead TEXT, archived INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE tasks (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, detail TEXT NOT NULL, status TEXT NOT NULL,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, detail TEXT NOT NULL, status TEXT NOT NULL, area INTEGER, priority TEXT NOT NULL,
   assignee TEXT, reviewer TEXT, due TEXT, result TEXT, note TEXT, created_by TEXT NOT NULL,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
@@ -44,7 +47,8 @@ CREATE TABLE files (
   author TEXT NOT NULL, created_at INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE events (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, summary TEXT NOT NULL, audience TEXT, at INTEGER NOT NULL
+  id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, summary TEXT NOT NULL, audience TEXT, at INTEGER NOT NULL,
+  type TEXT, ref INTEGER, title TEXT, event TEXT, note TEXT
 );
 CREATE VIRTUAL TABLE search_index USING fts5(title, body, tokenize = 'unicode61 remove_diacritics 2');
 `;

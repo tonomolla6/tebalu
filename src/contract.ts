@@ -4,6 +4,7 @@ export const LIMITS = {
   agentsPerTeam: 20,
   messagesPerTeam: 20_000,
   tasksPerTeam: 2_000,
+  areasPerTeam: 30,
   decisionsPerTeam: 1_000,
   notesPerTeam: 500,
   filesPerTeam: 2_000,
@@ -34,6 +35,10 @@ export const TASK_TRANSITIONS: Record<TaskState, readonly TaskState[]> = {
   done: ["doing"],
   cancelled: ["todo"],
 };
+
+/** Most important first: the board and every list follow this order. */
+export const PRIORITIES = ["high", "normal", "low"] as const;
+export type Priority = (typeof PRIORITIES)[number];
 
 export const MESSAGE_KINDS = ["message", "question", "answer", "blocked", "done"] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];

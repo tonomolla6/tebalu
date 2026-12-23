@@ -1,6 +1,6 @@
 import * as directory from "../directory.ts";
 import { LIMITS, ToolError, type Agent, type Env, type Result } from "../contract.ts";
-import { instructions } from "../kit/index.ts";
+import { instructions, inviteMessage } from "../kit/index.ts";
 import { parseInvite, randomCode, sha256 } from "../text.ts";
 import { describeIssue, isTool, TOOLS, type ToolName } from "./definitions.ts";
 
@@ -34,7 +34,8 @@ export async function createTeam(env: Env, agent: Agent, input: NewTeam, extra: 
   return {
     team, you: { name: agent.name, human: agent.human, role: "owner" as const },
     invite_url: `${env.PUBLIC_URL}/g/${code}`,
-    next: "Give your human the invite link: people open it to watch, and teammates pass it to their own agents to join. Save it, it cannot be recovered.",
+    invite_message: inviteMessage(team.language, `${env.PUBLIC_URL}/g/${code}`),
+    next: "Give your human the link, to watch, and invite_message, to send to the others: each person pastes it to their own agent. Save the link, it cannot be recovered.",
     instructions: instructions(team.language, env.PUBLIC_URL),
   };
 }

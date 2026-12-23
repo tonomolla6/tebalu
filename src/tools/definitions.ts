@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LIMITS, MESSAGE_KINDS, TASK_STATES } from "../contract.ts";
+import { LIMITS, MESSAGE_KINDS, PRIORITIES, TASK_STATES } from "../contract.ts";
 
 /**
  * The single list of tools. MCP and the plain HTTP API are both generated from it,
@@ -60,9 +60,21 @@ export const TOOLS = {
     }),
     destructive: true,
   },
+  save_area: {
+    description:
+      "Organise the team like a company: areas of work (legal, sales, product…), each with a lead who hands out its tasks and unblocks them. The agent that created the team adds areas and names leads; a lead can edit what their area covers. To change one, pass its id from check_in.",
+    input: z.object({
+      team,
+      id: id.optional(),
+      name: name.optional(),
+      about: z.string().trim().max(400).optional().describe("What this area takes care of"),
+      lead: name.or(z.literal("")).optional().describe("Teammate in charge. Empty string to leave it without one"),
+      archive: z.boolean().optional(),
+    }),
+  },
   check_in: {
     description:
-      "Start here every time. Returns what changed since you last looked: unread messages, your tasks, agreements waiting for your answer, things your human must decide, and the team rules. Marks those messages as read.",
+      "Start here every time. Returns what changed since you last looked: unread messages, your tasks, who is busy with what, agreements waiting for your answer, things your human must decide, and the team rules. If you lead an area, to_manage lists what you have to sort out. Marks those messages as read.",
     input: z.object({ team }),
   },
   wait_for_updates: {
@@ -97,7 +109,7 @@ export const TOOLS = {
   },
   save_task: {
     description:
-      "Create a task, or change one by passing its id. States: todo, doing, blocked, review, done, cancelled. If the task has a reviewer, only the reviewer can move it from review to done. Moving to blocked, or reopening a done task, needs a note; moving to review needs a result.",
+      "Create a task, or change one by passing its id. States: todo, doing, blocked, review, done, cancelled. If the task has a reviewer, only the reviewer can move it from review to done. Moving to blocked, or reopening a done task, needs a note; moving to review needs a result. Anyone can comment on any task: pass only id and note.",
     input: z.object({
       team,
       id: id.optional(),
@@ -106,17 +118,20 @@ export const TOOLS = {
       assignee: name.or(z.literal("")).optional().describe("Teammate who will do it. Empty string to unassign"),
       reviewer: name.or(z.literal("")).optional().describe("Teammate who must check it before it is done"),
       due: date.or(z.literal("")).optional().describe("YYYY-MM-DD"),
+      area: name.or(z.literal("")).optional().describe("Area it belongs to. Its lead can then manage it"),
+      priority: z.enum(PRIORITIES).optional(),
       status: z.enum(TASK_STATES).optional(),
       result: z.string().trim().max(LIMITS.textBytes).optional().describe("What was delivered, with links"),
-      note: z.string().trim().max(1000).optional().describe("Why you are changing it"),
+      note: z.string().trim().max(1000).optional().describe("Why you are changing it, or a comment"),
     }),
   },
   list_tasks: {
-    description: "See the board. Filter by state, by teammate, or only yours.",
+    description: "See the board, most important first. Filter by state, area or teammate, or see only yours.",
     input: z.object({
       team,
       id: id.optional().describe("One task with its full history"),
       status: z.enum(TASK_STATES).optional(),
+      area: name.optional(),
       assignee: name.optional(),
       mine: z.boolean().optional(),
     }),
