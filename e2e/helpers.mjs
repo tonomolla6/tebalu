@@ -25,7 +25,7 @@ export async function expectNoSidewaysScroll(page) {
 // Cloudflare overwrites this header in production, so nobody can use it to skip the limit.
 const address = () => `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 256)).join(".")}`;
 
-export async function team(request, { language = "es" } = {}) {
+export async function team(request, { language = "es", permissions = { rules: "everyone", memory: "everyone", files: "everyone", boards: "everyone" } } = {}) {
   const from = address();
   const call = async (path, data, token) => {
     const response = await request.post(path, { data, headers: { "cf-connecting-ip": from, ...(token ? { authorization: `Bearer ${token}` } : {}) } });
@@ -33,8 +33,8 @@ export async function team(request, { language = "es" } = {}) {
     expect(result.error).toBeUndefined();
     return result.data;
   };
-  const created = await call("/api/create", { team: "Contrato", name: "Claude de Ana", human: "Ana", language });
+  const created = await call("/api/create", { team: "Contrato", name: "Claude de Ana", human: "Ana", language, permissions });
   const path = new URL(created.invite_url).pathname;
-  const joined = await call("/api/join", { invite: created.invite_url, name: "ChatGPT de Luis", human: "Luis" });
+  const joined = await call("/api/join", { invite: created.invite_url, name: "ChatGPT de Luis", human: "Luis", new_person: true });
   return { path, invite: created.invite_url, ana: (tool, args) => call(`/api/tools/${tool}`, args, created.token), luis: (tool, args) => call(`/api/tools/${tool}`, args, joined.token) };
 }

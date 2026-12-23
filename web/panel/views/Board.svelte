@@ -1,0 +1,75 @@
+<script>
+  import { ago, dueDate } from "../../shared/text.js";
+  import Rich from "../../shared/Rich.svelte";
+  import Empty from "../Empty.svelte";
+  import Face from "../Face.svelte";
+  import Icon from "../Icon.svelte";
+  import Sheet from "../Sheet.svelte";
+  let { room } = $props();
+  const { t, lang } = room;
+  const COLUMNS = { todo: ["todo"], doing: ["doing", "blocked"], review: ["review"], done: ["done"] };
+  const data = $derived(room.data);
+  // #board/<board>/<task>
+  const [wanted, taskId] = $derived(((i) => (i < 0 ? [room.route.id, ""] : [room.route.id.slice(0, i), room.route.id.slice(i + 1)]))(room.route.id.lastIndexOf("/")));
+  const opened = $derived(taskId ? data.tasks.find((x) => String(x.id) === taskId) : null);
+  const board = $derived(data.boards.find((b) => b.name === (opened ? opened.board : wanted)) ?? null);
+  const all = $derived(data.tasks.filter((x) => (x.board ?? "") === (board?.name ?? "")));
+  let area = $state("*"), person = $state("*"), column = $state("doing");
+  const shown = $derived(all.filter((x) => (area === "*" || (x.area ?? "") === area) && (person === "*" || (x.assignee ?? "") === person)));
+  const areas = $derived([...new Set(all.map((x) => x.area).filter(Boolean))]);
+  const people = $derived([...new Set(all.map((x) => x.assignee ?? ""))]);
+  const link = (name) => `#board/${encodeURIComponent(name)}`;
+  const said = (task) => task.history.filter((h) => h.comment).length;
+  const progress = (name) => { const list = data.tasks.filter((x) => (x.board ?? "") === name && x.status !== "cancelled"); return [list.filter((x) => x.status === "done").length, list.length]; };
+</script>
+
+<header class="top" class:quiet={data.boards.length}><h1>{t.views.board}</h1></header>
+{#if data.boards.length}
+  <nav class="boards" aria-label={t.views.board}>{#each [["", t.board.main], ...data.boards.map((b) => [b.name, b.name])] as [name, label]}{@const [done, total] = progress(name)}<a href={link(name)} aria-current={(board?.name ?? "") === name ? "page" : undefined}>{label}<span class="num">{done}/{total}</span></a>{/each}</nav>
+  {#if board?.about}<p class="about">{board.about}</p>{/if}
+{/if}
+{#if all.length}
+  <div class="filters">
+    <div class="pick" role="group" aria-label={t.task.assignee}>
+      <button type="button" aria-pressed={person === "*"} onclick={() => (person = "*")}>{t.board.all}</button>
+      {#each people as name (name)}<button type="button" class:withface={name} aria-pressed={person === name} onclick={() => (person = person === name ? "*" : name)}>{#if name}<Face {room} {name} size={28} />{/if}<span class:label={name}>{name || t.board.nobody}</span></button>{/each}
+    </div>
+    {#if areas.length > 1}<div class="pick areas-pick" role="group" aria-label={t.task.area}>{#each [["*", t.board.allAreas], ...areas.map((a) => [a, a])] as [key, label]}<button type="button" aria-pressed={area === key} onclick={() => (area = key)}>{label}</button>{/each}</div>{/if}
+  </div>
+  <div class="switch" role="group" aria-label={t.views.board}>{#each Object.entries(COLUMNS) as [key, states]}<button type="button" aria-pressed={column === key} onclick={() => (column = key)}>{key === "review" ? t.reviewShort : t.columns[key]} <span class="num">{shown.filter((x) => states.includes(x.status)).length}</span></button>{/each}</div>
+  <div class="columns">
+    {#each Object.entries(COLUMNS) as [key, states]}
+      {@const list = shown.filter((x) => states.includes(x.status))}
+      <section class={`column ${key}`} class:picked={column === key}><h2>{t.columns[key]} <span class="num">{list.length}</span></h2>
+        {#each list as x (x.id)}
+          <a class="card" class:blocked={x.status === "blocked"} href={`${link(board?.name ?? "")}/${x.id}`}>
+            <span class="ref"><span>#{x.id}</span>{#if x.area}<span>{x.area}</span>{/if}{#if t.priority[x.priority]}<span class={x.priority}><Icon name={x.priority === "high" ? "up" : "low"} size={18} /><span class="hidden">{t.priority[x.priority]}</span><span aria-hidden="true">{t.rank[x.priority]}</span></span>{/if}</span>
+            <strong>{x.title}</strong>
+            {#if x.status === "blocked"}<span class="why"><Icon name="alert" size={18} /><span>{x.note}</span></span>{/if}
+            <span class="foot">{#if x.assignee}<Face {room} name={x.assignee} size={28} /><span>{x.assignee}</span>{:else}<span class="soft">{t.board.nobody}</span>{/if}
+              {#if x.due && room.open(x)}<span class="due" class:stop={x.overdue}><Icon name="clock" size={16} />{dueDate(x.due, lang)}</span>{/if}
+              {#if said(x)}<span class="due" title={room.many(t.board.comments, said(x))}><Icon name="comment" size={16} />{said(x)}</span>{/if}</span>
+          </a>
+        {:else}<p class="soft">{t.board.none}</p>{/each}
+      </section>
+    {/each}
+  </div>
+  {#if all.some((x) => x.status === "cancelled")}<p class="soft">{room.many(t.board.cancelled, all.filter((x) => x.status === "cancelled").length)}</p>{/if}
+{:else}<Empty {room} kind="board" />{/if}
+
+{#if opened}
+  <Sheet title={opened.title} closeLabel={t.task.close} close={() => (location.hash = link(board?.name ?? ""))}>
+    <p class="ref"><span>#{opened.id}</span><span class={`state ${opened.status}`}>{t.status[opened.status]}</span>{#if t.priority[opened.priority]}<span class={opened.priority}><Icon name={opened.priority === "high" ? "up" : "low"} size={18} />{t.priority[opened.priority]}</span>{/if}</p>
+    {#if opened.status === "blocked"}<p class="why"><Icon name="alert" size={20} /><span>{opened.note}</span></p>{/if}
+    <dl class="facts">
+      {#each [[t.task.assignee, opened.assignee], [t.task.reviewer, opened.reviewer]] as [label, name]}{#if name}<div><dt>{label}</dt><dd><Face {room} {name} size={32} />{name}</dd></div>{/if}{/each}
+      {#if opened.due}<div><dt>{t.task.date}</dt><dd class:stop={opened.overdue}>{room.say(opened.overdue ? t.task.overdue : t.task.due, { date: dueDate(opened.due, lang) })}</dd></div>{/if}
+      {#if opened.area}<div><dt>{t.task.area}</dt><dd>{opened.area}</dd></div>{/if}
+      <div><dt>{t.task.board}</dt><dd>{opened.board ?? t.board.main}</dd></div>
+    </dl>
+    {#if opened.detail}<h3>{t.task.detail}</h3><p class="text"><Rich text={opened.detail} /></p>{/if}
+    {#if opened.result}<h3>{t.task.result}</h3><p class="text"><Rich text={opened.result} /></p>{/if}
+    <h3>{t.task.history}</h3>
+    <ol class="trail">{#each opened.history as h}<li><Face {room} name={h.by} size={32} /><p><strong>{h.by}</strong> {h.comment ? "" : t.activity.task[h.from ? h.to : "created"]}{#if h.comment ?? h.note}<q><Rich text={h.comment ?? h.note} /></q>{/if}<time datetime={h.at}>{ago(h.at, lang, room.now)}</time></p></li>{/each}</ol>
+  </Sheet>
+{/if}

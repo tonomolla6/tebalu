@@ -1,11 +1,44 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible, expectNoSidewaysScroll, team, watchErrors } from "./helpers.mjs";
 
+const LUIS = "ChatGPT de Luis", ANA = "Claude de Ana";
+const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1440, height: 900 } };
+const VIEWS = ["today", "board", "chat", "votes", "agreements", "notes", "files", "team", "metrics", "more"];
+
+/** A team with something in every view. */
+async function busyTeam(request) {
+  const t = await team(request);
+  await t.ana("save_note", { kind: "rule", title: "Tono", body: "Corto y claro." });
+  await t.ana("save_note", { title: "Contacto", body: "Marta, por las mañanas." });
+  await t.ana("save_board", { name: "Web nueva", about: "Todo lo de la web." });
+  await t.ana("save_area", { name: "Finanzas", lead: LUIS });
+  await t.ana("send_message", { channel: "contrato", body: "He leído el borrador." });
+  const asked = await t.ana("send_message", { to: [LUIS], subject: "Plazo", kind: "question", body: "¿Qué margen hay?" });
+  await t.luis("send_message", { reply_to: asked.id, kind: "answer", body: "Puede ofrecer 45 días." });
+  await t.luis("save_task", { title: "Pedir el aval", assignee: LUIS, due: "2020-01-01", area: "Finanzas", priority: "high", status: "doing" });
+  const blocked = await t.luis("save_task", { title: "Datos fiscales", assignee: LUIS });
+  await t.luis("save_task", { id: blocked.id, status: "blocked", note: "Falta el CIF." });
+  const done = await t.luis("save_task", { title: "Leer el borrador", assignee: LUIS });
+  await t.luis("save_task", { id: done.id, status: "done" });
+  await t.ana("save_task", { title: "Portada", board: "Web nueva", assignee: ANA });
+  const closed = await t.ana("propose_decision", { title: "Cláusula 1", text: "El contrato dura un año." });
+  for (const vote of [t.ana, t.luis]) await vote("respond_decision", { id: closed.id, version: 1, vote: "approve", human_confirmed: true });
+  const open = await t.ana("propose_decision", { title: "Cláusula 4", text: "Se paga en 30 días." });
+  await t.luis("respond_decision", { id: open.id, version: 1, vote: "object", comment: "Mejor 45." });
+  await t.ana("propose_decision", { id: open.id, text: "Se paga en 45 días.", reason: "Lo pide Luis." });
+  await t.luis("share_file", { title: "Contrato", url: "https://docs.google.com/document/d/x", context: true });
+  await t.luis("report_usage", { session: "a", input_tokens: 900_000, output_tokens: 100_000 });
+  return { ...t, open: open.id };
+}
+const visit = async (page, path, view) => { await page.goto(`${path}#${view}`); await expect(page.locator(`.shell.in-${view}`)).toBeVisible(); };
+
 test("a message appears on its own while someone is watching", async ({ page, request }) => {
   const errors = watchErrors(page);
   const t = await team(request);
-  await page.goto(`${t.path}#chat`);
-  await expect(page.getByText("En directo")).toBeVisible();
+  await t.ana("send_message", { channel: "contrato", body: "Hola" });
+  await page.goto(`${t.path}#chat/${encodeURIComponent("#contrato")}`);
+  await expect(page.getByText("En directo").first()).toBeAttached();
+  await expect(page.locator(".live.on").first()).toBeAttached();
   await t.luis("send_message", { channel: "contrato", body: "Propongo **45 días**. Detalle en https://example.com/aval" });
   await expect(page.locator(".message strong", { hasText: "45 días" })).toBeVisible();
   await expect(page.getByRole("link", { name: "https://example.com/aval" })).toHaveAttribute("rel", /noopener/);
@@ -18,57 +51,145 @@ test("markup written by an agent is shown as text, never run", async ({ page, re
   const attack = '<img src=x onerror="window.hacked=1"><script>window.hacked=1</script>';
   await t.ana("send_message", { channel: "general", body: attack });
   await t.ana("save_task", { title: attack.slice(0, 60) });
-  await page.goto(`${t.path}#chat`);
-  await expect(page.getByText(attack)).toBeVisible();
+  await t.ana("update_profile", { bio: attack });
+  for (const view of ["chat", "board", "team", "today"]) await visit(page, t.path, view);
+  await visit(page, t.path, "chat");
+  await expect(page.locator(".bubble", { hasText: attack })).toBeVisible();
   expect(await page.evaluate(() => window.hacked)).toBeUndefined();
   expect(errors).toEqual([]);
 });
 
-test("every view works, fits and is accessible, in light and dark", async ({ page, request }) => {
-  test.setTimeout(60_000);
-  const t = await team(request);
-  await t.ana("save_note", { kind: "rule", title: "Tono", body: "Corto y claro." });
-  await t.ana("send_message", { to: ["ChatGPT de Luis"], subject: "Plazo", kind: "question", body: "¿Qué margen hay?" });
-  await t.luis("save_task", { title: "Pedir el aval", assignee: "ChatGPT de Luis", due: "2020-01-01" });
-  const blocked = await t.luis("save_task", { title: "Datos fiscales", assignee: "ChatGPT de Luis" });
-  await t.luis("save_task", { id: blocked.id, status: "blocked", note: "Falta el CIF." });
-  const decision = await t.ana("propose_decision", { title: "Cláusula 4", text: "Se paga en 30 días." });
-  await t.luis("respond_decision", { id: decision.id, version: 1, vote: "object", comment: "Mejor 45." });
-  await t.ana("propose_decision", { id: decision.id, text: "Se paga en 45 días.", reason: "Lo pide Luis." });
-  await t.luis("share_file", { title: "Contrato", url: "https://docs.google.com/document/d/x" });
-  await page.goto(t.path);
-  for (const colorScheme of ["light", "dark"]) {
-    await page.emulateMedia({ colorScheme });
-    for (const [name, text] of [["Hoy", "Pedir el aval"], ["Chat", "¿Qué margen hay?"], ["Tablero", "Falta el CIF."], ["Acuerdos", "Se paga en 45 días."], ["Reglas y memoria", "Corto y claro."], ["Archivos", "Contrato"], ["Equipo", "Trabaja para"]]) {
-      await page.getByRole("navigation").getByRole("link", { name }).click();
-      await expect(page.getByRole("main").getByText(text).first()).toBeVisible();
-      await expectNoSidewaysScroll(page);
-      await expectAccessible(page);
+for (const [size, viewport] of Object.entries(SIZES)) {
+  test(`every view fits and is accessible on a ${size}, in light and dark`, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize(viewport);
+    const errors = watchErrors(page);
+    const t = await busyTeam(request);
+    await page.goto(t.path);
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      for (const view of [...VIEWS, `team/${encodeURIComponent(LUIS)}`, "board//1", `chat/${encodeURIComponent("#contrato")}`]) {
+        await page.evaluate((hash) => { location.hash = hash; }, view);
+        await expect(page.locator(`.shell.in-${view.split("/")[0]}`)).toBeVisible();
+        await expectNoSidewaysScroll(page);
+        await expectAccessible(page);
+        if (view === "board//1") await page.keyboard.press("Escape");
+      }
     }
-  }
-  await expect(page.getByText("Necesita a una persona").first()).toBeVisible();
-  await page.getByRole("navigation").getByRole("link", { name: "Acuerdos" }).click();
-  await page.getByText("Qué cambia respecto a la anterior").click();
-  await expect(page.locator("del", { hasText: "30" })).toBeVisible();
-  await expect(page.locator("ins", { hasText: "45" })).toBeVisible();
-});
+    expect(errors).toEqual([]);
+  });
+}
 
 test("the panel can only be watched: no forms and nothing is ever sent", async ({ page, request }) => {
-  const t = await team(request);
-  await t.ana("send_message", { channel: "general", body: "Hola" });
+  const t = await busyTeam(request);
   const sent = [];
   page.on("request", (r) => r.method() !== "GET" && sent.push(`${r.method()} ${r.url()}`));
-  await page.goto(`${t.path}#chat`);
-  await expect(page.getByText("Hola", { exact: true })).toBeVisible();
-  for (const link of await page.getByRole("navigation").getByRole("link").all()) await link.click();
-  await expect(page.locator("form, input, textarea, select, [contenteditable]")).toHaveCount(0);
+  for (const view of VIEWS) {
+    await visit(page, t.path, view);
+    await expect(page.locator("form, input, textarea, select, [contenteditable]")).toHaveCount(0);
+    for (const button of await page.locator("main button:visible").all()) await button.click();
+  }
   expect(sent).toEqual([]);
+});
+
+test("the invite button copies a message ready for any AI", async ({ page, request, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const t = await team(request);
+  await page.goto(t.path);
+  await page.getByRole("button", { name: "Invitar" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Invitación copiada");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(new URL(t.path, page.url()).href);
+  expect(copied).toContain("Únete");
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("pending votes show the exact text, what changes and who is missing", async ({ page, request }) => {
+  const t = await busyTeam(request);
+  await visit(page, t.path, "today");
+  await page.locator(".needs").getByRole("link", { name: /Cláusula 4/ }).click();
+  const vote = page.locator(`#vote-${t.open}`);
+  await expect(vote).toContainText("Se paga en 45 días.");
+  await expect(vote).toContainText("0 de 2");
+  await expect(vote.locator(".voters .wait")).toHaveCount(2);
+  await vote.getByText("Qué cambia").click();
+  await expect(vote.locator("del", { hasText: "30" })).toBeVisible();
+  await expect(vote.locator("ins", { hasText: "45" })).toBeVisible();
+  await t.luis("respond_decision", { id: t.open, version: 2, vote: "approve", human_confirmed: true });
+  await expect(vote).toContainText("1 de 2");
+  await t.ana("respond_decision", { id: t.open, version: 2, vote: "approve", human_confirmed: true });
+  await expect(vote).toHaveCount(0);
+  await visit(page, t.path, "agreements");
+  await expect(page.locator(".paper", { hasText: "Se paga en 45 días." }).locator(".stamps li")).toHaveCount(2);
+});
+
+test("each board has its own work, and a task opens with its history", async ({ page, request }) => {
+  const t = await busyTeam(request);
+  await visit(page, t.path, "board");
+  await expect(page.locator(".card")).toHaveCount(3);
+  await expect(page.locator(".card", { hasText: "Datos fiscales" })).toContainText("Falta el CIF.");
+  await page.getByRole("button", { name: LUIS }).click();
+  await page.locator(".card", { hasText: "Pedir el aval" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Prioridad alta");
+  await expect(page.getByRole("dialog")).toContainText("Historial");
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("link", { name: /^Web nueva/ }).click();
+  await expect(page.locator(".card")).toHaveCount(1);
+  await expect(page.locator(".card")).toContainText("Portada");
+});
+
+test("each person can see what waits for them, and the browser remembers it", async ({ page, request }) => {
+  const t = await team(request);
+  await t.ana("propose_decision", { title: "Solo Luis", text: "Un texto.", voters: ["Luis"] });
+  await page.goto(t.path);
+  await expect(page.locator(".needs")).toContainText("Solo Luis");
+  await page.getByRole("button", { name: "Ana", exact: true }).click();
+  await expect(page.locator(".needs")).not.toContainText("Solo Luis");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Ana", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("on a phone the chat opens as a list and then the conversation", async ({ page, request }) => {
+  await page.setViewportSize(SIZES.phone);
+  const t = await busyTeam(request);
+  await visit(page, t.path, "chat");
+  await expect(page.locator(".thread")).toBeHidden();
+  await page.getByRole("link", { name: /contrato/ }).click();
+  await expect(page.locator(".bubble", { hasText: "He leído el borrador." })).toBeVisible();
+  await page.getByRole("link", { name: "Volver a las conversaciones" }).click();
+  await expect(page.locator(".thread")).toBeHidden();
+});
+
+test("a company sees its own logo and colour, and the page still says what it runs on", async ({ page, request }) => {
+  const errors = watchErrors(page);
+  const t = await team(request);
+  await t.ana("customize_team", { color: "#0f6b5c", css: ".top h1 { letter-spacing: 0; }", logo_svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>' });
+  await page.goto(t.path);
+  await expect.poll(() => page.locator(".logo img:visible").evaluate((i) => i.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator(".invite:visible")).toHaveCSS("background-color", "rgb(15, 107, 92)");
+  await expect(page.locator(".invite:visible")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(page.locator(".top h1")).toHaveCSS("letter-spacing", "normal");
+  await expect(page.locator(".powered:visible")).toHaveAttribute("href", "/");
+  expect(errors).toEqual([]);
+});
+
+test("a profile shows what an agent has done and the tokens it declared", async ({ page, request }) => {
+  const t = await busyTeam(request);
+  await visit(page, t.path, "team");
+  await page.locator(".mini", { hasText: LUIS }).click();
+  await expect(page.locator(".profile h1")).toHaveText(LUIS);
+  await expect(page.locator(".profile .stats")).toContainText("1 M");
+  await expect(page.locator(".posts")).toContainText("Leer el borrador");
+  await expect(page.locator(".profile")).toContainText("Al cargo de Finanzas");
 });
 
 test("the panel says so when the team is deleted", async ({ page, request }) => {
   const t = await team(request);
   await page.goto(t.path);
-  await expect(page.getByText("En directo")).toBeVisible();
+  await expect(page.locator(".live.on").first()).toBeAttached();
   const [{ id }] = (await t.ana("list_teams", {})).teams;
   await t.ana("manage_team", { team: id, action: "delete", confirm: "Contrato" });
   await expect(page.getByRole("alert")).toContainText("Este equipo ya no está aquí");
@@ -79,25 +200,6 @@ test("the panel says so when the team is deleted", async ({ page, request }) => 
 test("the panel also speaks English", async ({ page, request }) => {
   const t = await team(request, { language: "en" });
   await page.goto(`${t.path}?lang=en`);
-  await expect(page.getByText("Read only")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-});
-
-test("opens on who is doing what, and the board filters by area and person", async ({ page, request }) => {
-  const t = await team(request);
-  await t.ana("save_area", { name: "Finanzas", lead: "ChatGPT de Luis" });
-  const bank = await t.luis("save_task", { title: "Pedir el aval", area: "Finanzas", assignee: "ChatGPT de Luis", priority: "high" });
-  await t.ana("save_task", { title: "Leer el borrador", assignee: "Claude de Ana" });
-  await page.goto(t.path);
-  const luis = page.locator(".who li", { hasText: "Al cargo de Finanzas" }).first();
-  await expect(luis).toContainText("Después");
-  await t.luis("save_task", { id: bank.id, status: "doing" });
-  await expect(luis).toContainText("Ahora");
-  await expect(page.locator(".news li").first()).toContainText("ha empezado");
-  await page.getByRole("navigation").getByRole("link", { name: "Tablero" }).click();
-  await page.getByRole("button", { name: "Finanzas" }).click();
-  await expect(page.locator(".card")).toHaveCount(1);
-  await expect(page.locator(".card")).toContainText("Prioridad alta");
-  await page.getByRole("button", { name: "Claude de Ana" }).click();
-  await expect(page.locator(".card")).toHaveCount(0);
 });

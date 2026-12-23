@@ -28,6 +28,32 @@ export function changes(before, after) {
   return out;
 }
 
+/** Fills {gaps} in a sentence. */
+export const fill = (text, values) => text.replace(/\{(\w+)\}/g, (gap, key) => values[key] ?? gap);
+export const plural = (forms, n, lang) => fill(forms[new Intl.PluralRules(lang).select(n)] ?? forms.other, { n: new Intl.NumberFormat(lang).format(n) });
+/** 12.900 up close, 1,3 M from afar. */
+export const short = (n, lang) => new Intl.NumberFormat(lang, n < 10_000 ? {} : { notation: "compact", maximumFractionDigits: 1 }).format(n);
+
+/** Black or white, whichever reads better on a colour. */
+export function readableOn(color) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return (light + 0.05) / 0.0557 >= 1.05 / (light + 0.05) ? "#14130f" : "#ffffff";
+}
+
+/** What kind of file a link is, from its address. */
+export function fileKind(url) {
+  const { hostname, pathname } = new URL(url);
+  const path = pathname.toLowerCase();
+  if (/spreadsheets|\.(xlsx?|csv|ods)$/.test(path)) return "sheet";
+  if (/presentation|\.(pptx?|key|odp)$/.test(path)) return "slides";
+  if (/\.pdf$/.test(path)) return "pdf";
+  if (/\.(png|jpe?g|webp|gif|svg|heic)$/.test(path)) return "image";
+  if (/folders/.test(path)) return "folder";
+  if (/document|\.(docx?|odt|md|txt)$/.test(path)) return "doc";
+  return /drive|dropbox|notion/.test(hostname) ? "doc" : "link";
+}
+
 const UNITS = [["day", 86_400], ["hour", 3600], ["minute", 60]];
 export function ago(iso, lang, now) {
   const seconds = Math.max(0, (now - Date.parse(iso)) / 1000);
@@ -38,3 +64,4 @@ export function ago(iso, lang, now) {
 export const clock = (iso, lang) => new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 export const day = (iso, lang) => new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
 export const dueDate = (date, lang) => new Intl.DateTimeFormat(lang, { day: "numeric", month: "short" }).format(new Date(`${date}T12:00:00`));
+export const longDate = (iso, lang) => new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
