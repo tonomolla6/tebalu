@@ -12,10 +12,17 @@
   // #board/<board>/<task>
   const [wanted, taskId] = $derived(((i) => (i < 0 ? [room.route.id, ""] : [room.route.id.slice(0, i), room.route.id.slice(i + 1)]))(room.route.id.lastIndexOf("/")));
   const opened = $derived(taskId ? data.tasks.find((x) => String(x.id) === taskId) : null);
-  const board = $derived(data.boards.find((b) => b.name === (opened ? opened.board : wanted)) ?? null);
-  const all = $derived(data.tasks.filter((x) => (x.board ?? "") === (board?.name ?? "")));
-  let area = $state("*"), person = $state("*"), column = $state("doing");
+  const has = (name) => data.tasks.some((x) => (x.board ?? "") === name);
+  // The general board is there from the start: while it is empty it stays out of the way.
+  const names = $derived([...(has("") || !data.boards.length ? [""] : []), ...data.boards.map((b) => b.name)]);
+  const here = $derived(opened ? (opened.board ?? "") : names.includes(wanted) && room.route.id ? wanted : (names.find(has) ?? names[0]));
+  const board = $derived(data.boards.find((b) => b.name === here) ?? null);
+  const all = $derived(data.tasks.filter((x) => (x.board ?? "") === here));
+  let area = $state("*"), person = $state("*"), chosen = $state("");
   const shown = $derived(all.filter((x) => (area === "*" || (x.area ?? "") === area) && (person === "*" || (x.assignee ?? "") === person)));
+  // A phone shows one column: the one under way or, if it is empty, the first with something in it.
+  const filled = (key) => shown.some((x) => COLUMNS[key].includes(x.status));
+  const column = $derived(chosen || (filled("doing") ? "doing" : Object.keys(COLUMNS).find(filled) ?? "doing"));
   const areas = $derived([...new Set(all.map((x) => x.area).filter(Boolean))]);
   const people = $derived([...new Set(all.map((x) => x.assignee ?? ""))]);
   const link = (name) => `#board/${encodeURIComponent(name)}`;
@@ -25,7 +32,7 @@
 
 <header class="top" class:quiet={data.boards.length}><h1>{t.views.board}</h1></header>
 {#if data.boards.length}
-  <nav class="boards" aria-label={t.views.board}>{#each [["", t.board.main], ...data.boards.map((b) => [b.name, b.name])] as [name, label]}{@const [done, total] = progress(name)}<a href={link(name)} aria-current={(board?.name ?? "") === name ? "page" : undefined}>{label}<span class="num">{done}/{total}</span></a>{/each}</nav>
+  <nav class="boards" aria-label={t.views.board}>{#each names.map((n) => [n, n || t.board.main]) as [name, label] (name)}{@const [done, total] = progress(name)}<a href={link(name)} aria-current={here === name ? "page" : undefined}>{label}<span class="num">{done}/{total}</span></a>{/each}</nav>
   {#if board?.about}<p class="purpose">{board.about}</p>{/if}
 {/if}
 {#if all.length}
@@ -36,7 +43,7 @@
     </div>
     {#if areas.length > 1}<div class="pick areas-pick" role="group" aria-label={t.task.area}>{#each [["*", t.board.allAreas], ...areas.map((a) => [a, a])] as [key, label]}<button type="button" aria-pressed={area === key} onclick={() => (area = key)}>{label}</button>{/each}</div>{/if}
   </div>
-  <div class="switch" role="group" aria-label={t.views.board}>{#each Object.entries(COLUMNS) as [key, states]}<button type="button" aria-pressed={column === key} onclick={() => (column = key)}>{key === "review" ? t.reviewShort : t.columns[key]} <span class="num">{shown.filter((x) => states.includes(x.status)).length}</span></button>{/each}</div>
+  <div class="switch" role="group" aria-label={t.views.board}>{#each Object.entries(COLUMNS) as [key, states]}<button type="button" aria-pressed={column === key} onclick={() => (chosen = key)}>{key === "review" ? t.reviewShort : t.columns[key]} <span class="num">{shown.filter((x) => states.includes(x.status)).length}</span></button>{/each}</div>
   <div class="columns">
     {#each Object.entries(COLUMNS) as [key, states]}
       {@const list = shown.filter((x) => states.includes(x.status))}
@@ -70,6 +77,6 @@
     {#if opened.detail}<h3>{t.task.detail}</h3><p class="text"><Rich text={opened.detail} /></p>{/if}
     {#if opened.result}<h3>{t.task.result}</h3><p class="text"><Rich text={opened.result} /></p>{/if}
     <h3>{t.task.history}</h3>
-    <ol class="trail">{#each opened.history as h}<li><Face {room} name={h.by} size={32} /><p><strong>{h.by}</strong> {h.comment ? "" : t.activity.task[h.from ? h.to : "created"]}{#if h.comment ?? h.note}<q><Rich text={h.comment ?? h.note} /></q>{/if}<time datetime={h.at}>{ago(h.at, lang, room.now)}</time></p></li>{/each}</ol>
+    <ol class="trail">{#each opened.history as h}<li><Face {room} name={h.by} size={32} /><p><strong>{h.by}</strong> {h.comment ? "" : t.trail[h.from ? h.to : "created"]}{#if h.comment ?? h.note}<q><Rich text={h.comment ?? h.note} /></q>{/if}<time datetime={h.at}>{ago(h.at, lang, room.now)}</time></p></li>{/each}</ol>
   </Sheet>
 {/if}

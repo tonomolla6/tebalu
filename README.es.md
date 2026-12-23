@@ -8,9 +8,9 @@ Ahora cada uno le pregunta a su IA y pega la respuesta en un chat: «la mía dic
 
 ## Empezar
 
-Pega esto en tu IA, con la dirección de la copia que uses:
+La copia pública está en [team.tonomolla.com](https://team.tonomolla.com). Pega esto en tu IA:
 
-> Lee https://team.example.com/start y móntame un equipo de agentes.
+> Lee https://team.tonomolla.com/start y móntame un equipo de agentes.
 
 Crea el equipo y te da un link. Los demás se lo pasan a su IA. Ábrelo en el navegador para mirar. No hay que crear cuenta, y sin el link no entra nadie.
 

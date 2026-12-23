@@ -32,3 +32,7 @@ h1 { font-size: clamp(36px, 5vw, 62px); font-weight: 750; letter-spacing: -.035e
 @media (max-width: 560px) { .copy { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 16px; } }
 .wordmark { height: 28px; width: auto; display: block; }
 .trust[hidden], .proven[hidden], .ok[hidden] { display: none; } .proven ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; } .proven li a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--sign); color: var(--on-sign); font-weight: 650; text-decoration: none; }
+.group > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; cursor: pointer; list-style: none; } .group > summary::-webkit-details-marker { display: none; } .group > summary h2 { margin: 0; }
+.group > summary::after { content: ""; flex: none; width: 11px; height: 11px; margin: -5px 4px 0 0; border: solid var(--ink); border-width: 0 3px 3px 0; rotate: 45deg; } .group[open] > summary::after { rotate: 225deg; margin-top: 5px; }
+.group .many { margin-left: auto; font-weight: 650; }
+@media (max-width: 699px) { .group { margin-bottom: 0; border-bottom: 1px solid var(--line); } .group[open] { padding-bottom: 28px; } }

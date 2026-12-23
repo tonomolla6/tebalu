@@ -1,5 +1,5 @@
 <script>
-  import { fill, guidesPath, put, words } from "../../src/guides/index.ts";
+  import { fill, guidesPath, nameOf, put, words } from "../../src/guides/index.ts";
   import Copy from "./Copy.svelte";
   import Frame from "./Frame.svelte";
   import Rich from "../shared/Rich.svelte";
@@ -11,7 +11,7 @@
 
 <Frame {lang} path={`/${c.id}`}>
   <article class="guide">
-    <h1>{put(t.how, { name: c.name })}</h1>
+    <h1>{put(t.how, { name: nameOf(c, lang) })}</h1>
     <p class={`state ${c.support}`}>{t.support[c.support]}</p>
     <p class="trust ok" data-tested={c.id} data-long hidden></p>
     <p class="trust" data-untested={c.id}>{c.source_kind === "official" ? t.untestedLong : t.third}</p>

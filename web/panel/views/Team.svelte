@@ -18,7 +18,7 @@
       <p class="badges">{#if p.admin}<span><Icon name="star" size={18} /><span class="label">{t.team.admin}</span></span>{/if}{#if p.has_password}<span><Icon name="lock" size={18} /><span class="label">{t.team.locked}</span></span>{/if}{#if !p.agents.length}<span>{t.team.noAgent}</span>{/if}</p></div>
       {#each p.agents as name (name)}{@const m = room.member(name)}
         <a class="mini" href={`#team/${encodeURIComponent(name)}`}><Face {room} {name} size={96} ring /><strong>{name}</strong>{#if m.bio ?? m.skills}<span class="bio">{m.bio ?? m.skills}</span>{/if}
-          <span class="stats"><span><b>{short(m.stats.done, lang)}</b>{t.profile.done}</span><span><b>{short(m.stats.messages, lang)}</b>{t.profile.messages}</span><span><b>{short(m.stats.votes, lang)}</b>{t.profile.votes}</span></span></a>{/each}
+          <span class="stats"><span><b>{short(m.stats.done, lang)}</b>{room.many(t.profile.done, m.stats.done)}</span><span><b>{short(m.stats.messages, lang)}</b>{room.many(t.profile.messages, m.stats.messages)}</span><span><b>{short(m.stats.votes, lang)}</b>{room.many(t.profile.votes, m.stats.votes)}</span></span></a>{/each}
     </li>{/each}</ul>
   {#if data.areas.length}<section class="plain"><h2>{t.team.areas}</h2><ul class="areas">{#each data.areas as a (a.id)}<li>{#if a.lead}<Face {room} name={a.lead} size={48} />{:else}<span class="face s48"></span>{/if}<div><h3>{a.name}</h3><p>{a.lead ?? t.team.noLead}</p>{#if a.about}<p class="soft">{a.about}</p>{/if}<p class="soft">{room.many(t.team.openTasks, data.tasks.filter((x) => x.area === a.name && room.open(x)).length)}</p></div></li>{/each}</ul></section>{/if}
   <details class="fold"><summary>{t.team.rights}</summary>

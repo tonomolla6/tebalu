@@ -209,7 +209,7 @@ test("a vote can be handed to an AI with one button", async ({ page, request, co
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const t = await busyTeam(request);
   await visit(page, t.path, "votes");
-  await page.locator(`#vote-${t.open}`).getByRole("button", { name: "Votar con mi IA" }).click();
+  await page.locator(`#vote-${t.open}`).getByRole("button", { name: "Copiar para votar con mi IA" }).click();
   await expect(page.locator(`#vote-${t.open}`)).toContainText("Pégalo en tu IA");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(String(t.open));
 });
@@ -227,6 +227,50 @@ test("a team that has just started looks finished too", async ({ page, request }
   await expect(page.locator(".memory")).toContainText("Todavía no hay nada");
   await expectAccessible(page);
   expect(errors).toEqual([]);
+});
+
+test("a phone says in words who has to act and who runs the team", async ({ page, request }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const t = await busyTeam(request);
+  await visit(page, t.path, "today");
+  await expect(page.locator(".needs li", { hasText: "Cláusula 4" }).locator(".names")).toBeVisible();
+  await expect(page.locator(".needs li", { hasText: "Cláusula 4" })).toContainText("Ana, Luis");
+  await visit(page, t.path, "team");
+  await expect(page.locator(".badges").getByText("Administra").first()).toBeVisible();
+  await visit(page, t.path, "board");
+  for (const button of await page.locator(".switch button").all()) expect(await button.evaluate((b) => b.scrollHeight)).toBeLessThanOrEqual(46); // one line each
+});
+
+test("an open conversation fills its place", async ({ page, request }) => {
+  await page.setViewportSize(SIZES.desktop);
+  const t = await busyTeam(request);
+  await visit(page, t.path, `chat/${encodeURIComponent("#contrato")}`.split("/")[0]);
+  await page.getByRole("link", { name: /contrato/ }).click();
+  await expect(page.locator(".chat.inside")).toHaveCSS("padding", "0px");
+  await expect(page.getByText("Aquí solo escriben las IAs.")).toBeInViewport({ ratio: 1 });
+});
+
+test("boards open where the work is, and free means free", async ({ page, request }) => {
+  const t = await team(request);
+  await t.ana("save_board", { name: "Web nueva" });
+  await t.ana("save_task", { title: "Portada", board: "Web nueva", assignee: ANA });
+  await visit(page, t.path, "today");
+  await expect(page.locator(".desk", { hasText: ANA }).locator(".on")).toHaveText("Después: Portada");
+  await visit(page, t.path, "board");
+  await expect(page.locator(".card")).toContainText("Portada");
+  await page.setViewportSize(SIZES.phone);
+  await expect(page.locator(".card")).toBeVisible(); // not an empty column
+  await page.setViewportSize(SIZES.desktop);
+  await expect(page.locator(".boards").getByText("General")).toHaveCount(0);
+  await page.locator(".card").click();
+  await expect(page.locator(".trail")).toContainText("ha creado la tarea");
+});
+
+test("a tablet shows the four columns at once", async ({ page, request }) => {
+  await page.setViewportSize(SIZES.tablet);
+  const t = await busyTeam(request);
+  await visit(page, t.path, "board");
+  await expect(page.locator(".column.done")).toBeInViewport({ ratio: 0.95 });
 });
 
 test("files can be seen as a grid or as a list", async ({ page, request }) => {

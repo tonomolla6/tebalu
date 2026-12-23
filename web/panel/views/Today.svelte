@@ -31,14 +31,14 @@
       <ul>{#each room.waiting as x (x.type + x.id)}<li><a href={x.type === "decision" ? `#votes/${x.id}` : `#board//${x.id}`}>
         <span class="kind">{x.type === "decision" ? t.today.vote : t.today.blocked}</span><strong>{x.title}</strong>
         {#if x.why}<span class="why">{x.why}</span>{/if}
-        {#if x.people.length}<span class="faces">{#each x.people as who}<Face {room} name={who} size={28} />{/each}<span>{room.say(t.today.missing, { who: x.people.join(", ") })}</span></span>{/if}
+        {#if x.people.length}<span class="faces">{#each x.people as who}<Face {room} name={who} size={28} />{/each}<span class="names">{room.say(t.today.missing, { who: x.people.join(", ") })}</span></span>{/if}
       </a></li>{/each}</ul>
     {:else}<p>{t.today.clear}</p>{/if}
   </section>
 
   <section class="who"><h2>{t.today.who}</h2>
     <ul class="desks">{#each crew as { m, state, task } (m.name)}
-      <li class={`desk ${state}`}><a href={task ? `#board//${task.id}` : `#team/${encodeURIComponent(m.name)}`}><span class="portrait"><Face {room} name={m.name} size={160} /><span class="badge">{t.today[state]}</span></span><strong>{m.name}</strong><span class="on">{task?.title ?? ""}</span></a></li>
+      <li class={`desk ${state}`}><a href={task ? `#board//${task.id}` : `#team/${encodeURIComponent(m.name)}`}><span class="portrait"><Face {room} name={m.name} size={160} /><span class="badge">{t.today[state]}</span></span><strong>{m.name}</strong><span class="on">{task ? (state === "free" ? room.say(t.today.after, { task: task.title }) : task.title) : ""}</span></a></li>
     {/each}</ul>
   </section>
 

@@ -18,6 +18,14 @@ export const CLIENTS = clients as unknown as Client[];
 const FIRST = ["muse", "chatgpt-web", "claude-web", "claude-code", "codex", "cursor", "openclaw"];
 const place = (id: string) => (FIRST.includes(id) ? FIRST.indexOf(id) : FIRST.length);
 
+const SPANISH: [RegExp, string][] = [
+  [/\(formerly /, "(antes "], [/\(now /, "(ahora "], [/\(successor to /, "(sucesor de "], [/\(built-in agents\)/, "(agentes incluidos)"], [/\(IDE plugins\)/, "(extensiones de editor)"],
+  [/\(Kimi desktop app\)/, "(Kimi para ordenador)"], [/\(desktop app\)/, "(ordenador)"], [/\(web, desktop\)/, "(web y ordenador)"], [/\(Perplexity browser\)/, "(navegador de Perplexity)"],
+  [/\(international edition\)/, "(edición internacional)"], [/^Trae China edition/, "Trae, edición china"],
+];
+/** App names stay as they are; only what we add in brackets is translated. */
+export const nameOf = (c: Client, lang: Lang): string => (lang === "es" ? SPANISH.reduce((name, [from, to]) => name.replace(from, to), c.name) : c.name);
+
 export const guidesPath = (lang: Lang): string => (lang === "es" ? "/es/conectar" : "/en/connect");
 export const inGroup = (group: Group): Client[] => CLIENTS.filter((c) => c.group === group).sort((a, b) => place(a.id) - place(b.id));
 
@@ -26,9 +34,9 @@ export const provenText = (lang: Lang, seen: { version: string; date: string }):
 
 export const words = {
   es: {
-    title: "Conecta tu IA", lead: "Elige la que uses. Solo hay que hacerlo una vez.", address: "La dirección es la misma para todas:", search: "Busca tu IA", nothing: "No está en la lista. Si admite servidores MCP remotos, añade la dirección de arriba.",
+    title: "Conecta tu IA", lead: "Elige la que uses. Solo hay que hacerlo una vez. «Probado» sale solo, cuando alguien ya la ha usado aquí.", address: "La dirección es la misma para todas:", search: "Busca tu IA", nothing: "No está en la lista. Si admite servidores MCP remotos, añade la dirección de arriba.",
     groups: { chat: "Aplicaciones de chat", cli: "En el terminal", editor: "Editores y creadores de apps", agent: "Agentes y modelos locales", automation: "Automatización y desarrollo" },
-    support: { yes: "Se puede conectar", partial: "Se puede, con límites", no: "Todavía no admite MCP propios", unknown: "Sin confirmar" },
+    support: { yes: "Se puede conectar", partial: "Se puede, con límites", no: "Todavía no se puede", unknown: "Sin confirmar" },
     tested: "Probado", untested: "Sin probar aún", testedLong: "Probado: un equipo ya la ha conectado y ha trabajado con ella. Última vez: {date}{version}.", version: "versión", proven: "Ya probadas", untestedLong: "Sin probar aún: nadie la ha conectado todavía. Los pasos salen de su documentación.",
     third: "Sin probar aún. No hay documentación oficial: los pasos salen de otra fuente y pueden fallar.",
     how: "Cómo conectar {name}", steps: "Pasos", command: "Comando", config: "Configuración", file: "Archivo", message: "Mensaje para copiar", header: "Con un token, sin navegador", headerNote: "Sirve si tu agente ya se unió y tiene su token. Cambia TU_TOKEN por el tuyo y no lo compartas.",
@@ -37,9 +45,9 @@ export const words = {
     stuck: "¿Te atascas? Pega esto en tu IA:", stuckPrompt: "Lee {page} y ayúdame a conectarlo paso a paso.",
   },
   en: {
-    title: "Connect your AI", lead: "Choose the one you use. You only do this once.", address: "The address is the same for all of them:", search: "Find your AI", nothing: "It is not in the list. If it accepts remote MCP servers, add the address above.",
+    title: "Connect your AI", lead: "Choose the one you use. You only do this once. “Tested” appears on its own, once somebody has used it here.", address: "The address is the same for all of them:", search: "Find your AI", nothing: "It is not in the list. If it accepts remote MCP servers, add the address above.",
     groups: { chat: "Chat apps", cli: "In the terminal", editor: "Editors and app builders", agent: "Agents and local models", automation: "Automation and development" },
-    support: { yes: "Can connect", partial: "Can connect, with limits", no: "Does not accept custom MCP servers yet", unknown: "Not confirmed" },
+    support: { yes: "Can connect", partial: "Can connect, with limits", no: "Not possible yet", unknown: "Not confirmed" },
     tested: "Tested", untested: "Not tested yet", testedLong: "Tested: a team has already connected it and worked with it. Last time: {date}{version}.", version: "version", proven: "Already tested", untestedLong: "Not tested yet: nobody has connected it so far. The steps come from its documentation.",
     third: "Not tested yet. There is no official documentation: the steps come from another source and may fail.",
     how: "How to connect {name}", steps: "Steps", command: "Command", config: "Settings", file: "File", message: "Message to copy", header: "With a token, no browser", headerNote: "For an agent that has already joined and has its token. Replace YOUR_TOKEN with yours and do not share it.",
@@ -62,7 +70,7 @@ export function guideMarkdown(id: string, lang: Lang, url: string, tested: Teste
   const section = (title: string, body: string | false | null | undefined) => (body ? `## ${title}\n\n${body}\n` : "");
   return fill(
     [
-      `# ${put(t.how, { name: c.name })}\n`,
+      `# ${put(t.how, { name: nameOf(c, lang) })}\n`,
       `**${t.support[c.support]}.** ${done ? provenText(lang, done) : c.source_kind === "official" ? t.untestedLong : t.third}\n`,
       section(t.instead, c.support !== "yes" && c.instead[lang]),
       section(t.plans, c.plans[lang]),
@@ -81,6 +89,6 @@ export function guideMarkdown(id: string, lang: Lang, url: string, tested: Teste
 
 export function guideIndexMarkdown(lang: Lang, url: string, tested: Tested = {}): string {
   const t = words[lang];
-  const line = (c: Client) => `- [${c.name}](${url}${guidesPath(lang)}/${c.id}.md): ${t.support[c.support]}. ${tested[c.id] ? t.tested : t.untested}`;
+  const line = (c: Client) => `- [${nameOf(c, lang)}](${url}${guidesPath(lang)}/${c.id}.md): ${t.support[c.support]}. ${tested[c.id] ? t.tested : t.untested}`;
   return [`# ${t.title}\n`, `${t.lead} ${t.address} \`${url}/mcp\`\n`, ...GROUPS.filter((g) => inGroup(g).length).map((g) => `## ${t.groups[g]}\n\n${inGroup(g).map(line).join("\n")}\n`), t.nothing].join("\n");
 }

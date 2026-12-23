@@ -35,6 +35,15 @@ test("every guide opens, fits and is accessible", async ({ page, request }) => {
   }
 });
 
+test("a phone starts with the chat apps and finds the rest by searching", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/es/conectar");
+  await expect(page.locator(".group[open]")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /^Muse/ }).first()).toBeVisible();
+  await page.getByRole("searchbox").fill("openai codex");
+  await expect(page.getByRole("link", { name: /OpenAI Codex/ })).toBeVisible();
+});
+
 test("an app shows as tested as soon as somebody has worked from it", async ({ page, request }) => {
   const { team: createTeam } = await import("./helpers.mjs");
   const t = await createTeam(request);

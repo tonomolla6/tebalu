@@ -2,7 +2,7 @@ import { z } from "zod";
 import { testedApps } from "./apps.ts";
 import * as directory from "./directory.ts";
 import { LIMITS, ToolError, type Agent, type Env, type Result } from "./contract.ts";
-import { CLIENTS, guideIndexMarkdown, guideMarkdown, guidesPath, provenText, words } from "./guides/index.ts";
+import { CLIENTS, guideIndexMarkdown, guideMarkdown, guidesPath, nameOf, provenText, words } from "./guides/index.ts";
 import { joinGuide, startGuide } from "./kit/index.ts";
 import { authorize } from "./oauth.ts";
 import { messagePage, panelPage, startPage } from "./pages.ts";
@@ -167,7 +167,7 @@ async function withTested(response: Response, lang: "es" | "en", env: Env): Prom
     } })
     .on("[data-untested]", { element(e) { if (seen(e, "data-untested")) e.setAttribute("hidden", ""); } })
     .on("[data-proven]", { element(e) { if (proven.length) e.removeAttribute("hidden"); } })
-    .on("[data-proven] ul", { element(e) { for (const c of proven) e.append(`<li><a href="${guidesPath(lang)}/${c.id}">${c.name}</a></li>`, { html: true }); } })
+    .on("[data-proven] ul", { element(e) { for (const c of proven) e.append(`<li><a href="${guidesPath(lang)}/${c.id}">${nameOf(c, lang)}</a></li>`, { html: true }); } })
     .transform(response);
 }
 

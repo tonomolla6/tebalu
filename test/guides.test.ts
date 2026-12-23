@@ -9,6 +9,13 @@ const text = async (path: string, accept = "*/*") => {
 const all = clients as any[];
 
 describe("the list of apps", () => {
+  it("has its names in the language of the page", async () => {
+    const spanish = await text("/es/conectar.md"), english = await text("/en/connect.md");
+    expect(spanish.body).not.toMatch(/formerly|\(now |desktop app|browser\)|successor|built-in|edition\)|plugins\)/);
+    expect(spanish.body).toContain("Vibe (antes Le Chat)");
+    expect(english.body).toContain("Vibe (formerly Le Chat)");
+    expect((await text("/es/conectar/cursor.md")).body).toContain("Cursor (ahora Grok Build)");
+  });
   it("has no repeated ids and speaks both languages everywhere", () => {
     expect(new Set(all.map((c) => c.id)).size).toBe(all.length);
     for (const c of all) {

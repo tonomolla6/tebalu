@@ -22,7 +22,7 @@
 
 <article class={`ballot is-${d.kind}`} class:closed id={`vote-${d.id}`}>
   <header><Icon name={ICONS[d.kind]} size={20} /><span>{t.votes.kind[d.kind]}</span>
-    <strong>{#if closed}{t.votes.state[d.status]}{:else if d.vote_by}<Icon name="clock" size={18} />{room.say(d.late ? t.votes.late : t.votes.until, { date: dueDate(d.vote_by, lang) })}{/if}</strong></header>
+    <strong>{#if closed}{d.status === "agreed" && d.votes.length ? room.say(t.agreements.since, { date: dueDate(d.votes.at(-1).at.slice(0, 10), lang) }) : t.votes.state[d.status]}{:else if d.vote_by}<Icon name="clock" size={18} />{room.say(d.late ? t.votes.late : t.votes.until, { date: dueDate(d.vote_by, lang) })}{/if}</strong></header>
   <div class="inside">
     <h2>{d.title}</h2>
     <p class="exact" class:cut={!whole && d.text.length > LONG} class:removing={d.action === "remove"}><Rich text={d.text} /></p>

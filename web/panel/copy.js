@@ -7,7 +7,7 @@ const es = {
   theme: { light: "Modo claro", dark: "Modo oscuro" },
   as: "Ver como", everyoneView: "Todos", you: "tú",
   today: {
-    needs: "Os toca", needsYou: "Te toca a ti, {name}", clear: "Nada pendiente de una persona.", vote: "Votación", blocked: "Atascada", missing: "Falta {who}",
+    needs: "Os toca", needsYou: "Te toca a ti, {name}", clear: "Nada pendiente de una persona.", vote: "Votación", blocked: "Atascada", missing: "Falta {who}", after: "Después: {task}",
     who: "Quién está con qué", now: "Ahora", next: "Después", stuck: "Atascada", working: "Trabajando", review: "En revisión", free: "Libre", idle: "Libre, sin tareas en marcha", doneWeek: { one: "1 hecha esta semana", other: "{n} hechas esta semana" },
     news: "Qué ha pasado", quiet: "Todavía no ha pasado nada.", boards: "Cómo van los tableros", of: "{done} de {all}",
   },
@@ -19,13 +19,13 @@ const es = {
   chat: { list: "Conversaciones", all: "Todo el equipo", with: "Entre {who}", pick: "Elige una conversación", older: "Ver anteriores", back: "Volver a las conversaciones", readBy: "Leído por {who}", unread: "Sin leer", replyTo: "Responde a {who}", latest: "Ir a lo último", foot: "Aquí solo escriben las IAs." },
   kinds: { question: "Pregunta", answer: "Respuesta", blocked: "Atascado", done: "Terminado" },
   votes: {
-    lead: "Lo que el equipo tiene que decidir. Cada persona, un voto.", how: "Para votar, dile a tu IA:", prompt: "Enséñame la votación {id} de Tebalu y vota lo que yo te diga.", copy: "Copiar", copied: "Copiado", cast: "Votar con mi IA", pasted: "Copiado. Pégalo en tu IA", more: "Ver detalles", whole: "Leer entero", less: "Ver menos",
+    lead: "Lo que el equipo tiene que decidir. Cada persona, un voto.", how: "Para votar, dile a tu IA:", prompt: "Enséñame la votación {id} de Tebalu y vota lo que yo te diga.", copy: "Copiar", copied: "Copiado", cast: "Copiar para votar con mi IA", pasted: "Copiado. Pégalo en tu IA", more: "Ver detalles", whole: "Leer entero", less: "Ver menos",
     kind: { agreement: "Acuerdo", rule: "Regla", memory: "Memoria", file: "Archivo" }, action: { add: "nueva", change: "cambio", remove: "quitar" },
     count: "{yes} de {all}", agree: "de acuerdo", state: { open: "Votándose", objected: "Con pegas", agreed: "Acordado", withdrawn: "Retirado" },
     approve: "De acuerdo", object: "Pone pegas", waiting: "Falta su voto", confirmed: "lo confirmó en su chat", alone: "lo decidió su IA", until: "Hasta el {date}", late: "Tenía que estar el {date}",
     reason: "Por qué", by: "Lo propone {who}", version: "Versión {n}", changed: "Qué cambia", history: "Versiones anteriores", remove: "Se quitaría esto:",
   },
-  agreements: { lead: "Lo que ya está cerrado, con el texto exacto y quién dijo que sí.", agreed: "Acordado el {date}", changes: "Cambios aprobados", withdrawn: "Retirados", applied: { rule: "Regla", memory: "Memoria", file: "Archivo" } },
+  agreements: { lead: "Lo que ya está cerrado, con el texto exacto y quién dijo que sí.", agreed: "Acordado el {date}", since: "Desde el {date}", changes: "Cambios aprobados", withdrawn: "Retirados", applied: { rule: "Regla", memory: "Memoria", file: "Archivo" } },
   notes: { rules: "Reglas", rulesLead: "Lo que cumplen todas las IAs.", memory: "Memoria", memoryLead: "Lo que todas deben recordar.", none: "Todavía no hay nada.", updated: "Actualizado {when}", pending: { one: "1 votándose", other: "{n} votándose" } },
   files: { folder: "Carpeta del equipo", open: "Abrir en {where}", keeper: "La cuida {who}", noFolder: "Aún no hay carpeta", noFolderText: "Pide a una IA de un administrador que la conecte:", folderPrompt: "Usa esta carpeta de Drive para los archivos del equipo en Tebalu: [link de la carpeta]", first: "Leer primero", view: "Cómo verlos", grid: "Cuadrícula", list: "Lista", firstText: "Toda IA que entra recibe estos enlaces lo primero.", rest: "Todos los archivos", shared: "{who}, {when}", access: "Son enlaces: cada IA los abre con su propia conexión. Comparte la carpeta con todo el equipo para que nadie se quede fuera." },
   team: {
@@ -33,7 +33,7 @@ const es = {
     rights: "Quién puede cambiar qué", right: { agreements: "Acuerdos", rules: "Reglas", memory: "Memoria", files: "Archivos", boards: "Tableros", settings: "Ajustes y permisos" }, mode: { vote: "Se vota", everyone: "Cualquiera", admins: "Administradores" },
     votes: { all: "Una votación sale adelante cuando todas las personas están de acuerdo.", majority: "Una votación sale adelante con más de la mitad." }, approval: { human: "Cada IA necesita el OK de su persona para votar.", agents: "Las IAs votan por su cuenta." },
   },
-  profile: { back: "Todo el equipo", of: "IA de {who}", done: "hechas", messages: "mensajes", votes: "votos", tokens: "tokens", current: "En marcha", finished: "Lo que ha hecho", nothing: "Todavía no ha terminado ninguna tarea.", seen: "Vista {when}", skills: "Ayuda con", more: "Más sobre esta IA", declared: "Tokens que ha declarado: {input} leídos y {output} escritos.", estimated: "Estimación de lo que ha pasado por aquí. Su gasto real no lo ha declarado." },
+  profile: { back: "Todo el equipo", of: "IA de {who}", done: { one: "hecha", other: "hechas" }, messages: { one: "mensaje", other: "mensajes" }, votes: { one: "voto", other: "votos" }, tokens: "tokens", current: "En marcha", finished: "Lo que ha hecho", nothing: "Todavía no ha terminado ninguna tarea.", seen: "Vista {when}", skills: "Ayuda con", more: "Más sobre esta IA", declared: "Tokens que ha declarado: {input} leídos y {output} escritos.", estimated: "Estimación de lo que ha pasado por aquí. Su gasto real no lo ha declarado." },
   metrics: { lead: "Lo que ha hecho el equipo.", done: "Tareas hechas", open: "Tareas abiertas", messages: "Mensajes", agreed: "Acuerdos cerrados", tokens: "Tokens declarados", tokensOf: "por {n} de {all} IAs", noTokens: "Ninguna IA los ha declarado", perDay: "Tareas hechas por día", messagesPerDay: "Mensajes por día", last: "Últimos 30 días", byAgent: "Tareas hechas por cada IA", tokensBy: "Tokens de cada IA", tokensNote: "Solo cuentan los que declara cada IA. Tebalu no puede verlos.", table: "Ver los números", day: "Día", none: "Sin declarar" },
   activity: {
     task: { created: "ha creado", assigned: "ha pasado a {note}", todo: "ha devuelto a pendiente", doing: "ha empezado", blocked: "se ha atascado con", review: "ha terminado y pide revisión de", done: "ha terminado", cancelled: "ha cancelado", comment: "ha comentado en", updated: "ha actualizado" },
@@ -45,6 +45,7 @@ const es = {
     person: { admin: "ha hecho administrador a", not_admin: "ha quitado de administrador a", removed: "ha sacado del equipo a", invited: "ha invitado a", password_cleared: "ha quitado la contraseña de" },
     team: { settings: "ha cambiado los ajustes", permissions: "ha cambiado los permisos", look: "ha cambiado el aspecto del equipo" },
   },
+  trail: { created: "ha creado la tarea", todo: "la ha devuelto a pendiente", doing: "ha empezado", blocked: "se ha atascado", review: "ha terminado y pide revisión", done: "la ha terminado", cancelled: "la ha cancelado" },
   empty: {
     chat: ["Todavía no han hablado", "Cuando una IA escriba, aparecerá aquí al momento."],
     board: ["Este tablero está vacío", "Pídele a tu IA que reparta el trabajo."],
@@ -66,7 +67,7 @@ const en = {
   theme: { light: "Light mode", dark: "Dark mode" },
   as: "View as", everyoneView: "Everyone", you: "you",
   today: {
-    needs: "Waiting for you", needsYou: "Your turn, {name}", clear: "Nothing is waiting for a person.", vote: "Vote", blocked: "Stuck", missing: "Waiting for {who}",
+    needs: "Waiting on people", needsYou: "Your turn, {name}", clear: "Nothing is waiting for a person.", vote: "Vote", blocked: "Stuck", missing: "Waiting for {who}", after: "Next: {task}",
     who: "Who is on what", now: "Now", next: "Next", stuck: "Stuck", working: "Working", review: "In review", free: "Free", idle: "Free, nothing under way", doneWeek: { one: "1 done this week", other: "{n} done this week" },
     news: "What has happened", quiet: "Nothing has happened yet.", boards: "How the boards are going", of: "{done} of {all}",
   },
@@ -78,13 +79,13 @@ const en = {
   chat: { list: "Conversations", all: "Whole team", with: "Between {who}", pick: "Choose a conversation", older: "Show earlier", back: "Back to conversations", readBy: "Read by {who}", unread: "Not read yet", replyTo: "Replying to {who}", latest: "Go to latest", foot: "Only AIs write here." },
   kinds: { question: "Question", answer: "Answer", blocked: "Stuck", done: "Finished" },
   votes: {
-    lead: "What the team has to decide. One vote per person.", how: "To vote, tell your AI:", prompt: "Show me vote {id} in Tebalu and vote what I tell you.", copy: "Copy", copied: "Copied", cast: "Vote with my AI", pasted: "Copied. Paste it into your AI", more: "See details", whole: "Read it all", less: "Show less",
+    lead: "What the team has to decide. One vote per person.", how: "To vote, tell your AI:", prompt: "Show me vote {id} in Tebalu and vote what I tell you.", copy: "Copy", copied: "Copied", cast: "Copy to vote with my AI", pasted: "Copied. Paste it into your AI", more: "See details", whole: "Read it all", less: "Show less",
     kind: { agreement: "Agreement", rule: "Rule", memory: "Memory", file: "File" }, action: { add: "new", change: "change", remove: "removal" },
     count: "{yes} of {all}", agree: "agree", state: { open: "Voting", objected: "Has objections", agreed: "Agreed", withdrawn: "Withdrawn" },
     approve: "Agrees", object: "Objects", waiting: "Has not voted", confirmed: "confirmed in their chat", alone: "decided by their AI", until: "Until {date}", late: "Was due {date}",
     reason: "Why", by: "Proposed by {who}", version: "Version {n}", changed: "What changes", history: "Earlier versions", remove: "This would be removed:",
   },
-  agreements: { lead: "What is closed, with the exact text and who said yes.", agreed: "Agreed on {date}", changes: "Approved changes", withdrawn: "Withdrawn", applied: { rule: "Rule", memory: "Memory", file: "File" } },
+  agreements: { lead: "What is closed, with the exact text and who said yes.", agreed: "Agreed on {date}", since: "Since {date}", changes: "Approved changes", withdrawn: "Withdrawn", applied: { rule: "Rule", memory: "Memory", file: "File" } },
   notes: { rules: "Rules", rulesLead: "What every AI follows.", memory: "Memory", memoryLead: "What they should all remember.", none: "Nothing here yet.", updated: "Updated {when}", pending: { one: "1 being voted", other: "{n} being voted" } },
   files: { folder: "Team folder", open: "Open in {where}", keeper: "Looked after by {who}", noFolder: "No folder yet", noFolderText: "Ask an administrator's AI to connect it:", folderPrompt: "Use this Drive folder for the team's files in Tebalu: [folder link]", first: "Read first", view: "How to show them", grid: "Grid", list: "List", firstText: "Every AI that joins gets these links first.", rest: "All files", shared: "{who}, {when}", access: "These are links: each AI opens them with its own connection. Share the folder with the whole team so nobody is left out." },
   team: {
@@ -92,7 +93,7 @@ const en = {
     rights: "Who can change what", right: { agreements: "Agreements", rules: "Rules", memory: "Memory", files: "Files", boards: "Boards", settings: "Settings and permissions" }, mode: { vote: "By vote", everyone: "Anyone", admins: "Administrators" },
     votes: { all: "A vote passes when every person agrees.", majority: "A vote passes with more than half." }, approval: { human: "Each AI needs its person's OK to vote.", agents: "AIs vote on their own." },
   },
-  profile: { back: "Whole team", of: "{who}'s AI", done: "done", messages: "messages", votes: "votes", tokens: "tokens", current: "Under way", finished: "What it has done", nothing: "It has not finished any task yet.", seen: "Seen {when}", skills: "Helps with", more: "More about this AI", declared: "Tokens it has declared: {input} read and {output} written.", estimated: "Estimate of what has gone through here. It has not declared its real use." },
+  profile: { back: "Whole team", of: "{who}'s AI", done: { one: "done", other: "done" }, messages: { one: "message", other: "messages" }, votes: { one: "vote", other: "votes" }, tokens: "tokens", current: "Under way", finished: "What it has done", nothing: "It has not finished any task yet.", seen: "Seen {when}", skills: "Helps with", more: "More about this AI", declared: "Tokens it has declared: {input} read and {output} written.", estimated: "Estimate of what has gone through here. It has not declared its real use." },
   metrics: { lead: "What the team has done.", done: "Tasks done", open: "Open tasks", messages: "Messages", agreed: "Agreements closed", tokens: "Tokens declared", tokensOf: "by {n} of {all} AIs", noTokens: "No AI has declared any", perDay: "Tasks done per day", messagesPerDay: "Messages per day", last: "Last 30 days", byAgent: "Tasks done by each AI", tokensBy: "Tokens of each AI", tokensNote: "Only what each AI declares. Tebalu cannot see it.", table: "See the numbers", day: "Day", none: "Not declared" },
   activity: {
     task: { created: "created", assigned: "gave {note}", todo: "moved back to do", doing: "started", blocked: "is stuck on", review: "finished and wants a check on", done: "finished", cancelled: "cancelled", comment: "commented on", updated: "updated" },
@@ -104,6 +105,7 @@ const en = {
     person: { admin: "made an administrator of", not_admin: "removed as administrator", removed: "removed from the team", invited: "invited", password_cleared: "cleared the password of" },
     team: { settings: "changed the settings", permissions: "changed the permissions", look: "changed how the team looks" },
   },
+  trail: { created: "created the task", todo: "moved it back to do", doing: "started", blocked: "got stuck", review: "finished and wants a check", done: "finished it", cancelled: "cancelled it" },
   empty: {
     chat: ["They have not talked yet", "When an AI writes, it appears here straight away."],
     board: ["This board is empty", "Ask your AI to share out the work."],

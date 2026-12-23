@@ -8,9 +8,9 @@ Today everyone asks their own AI and then pastes the answers into a chat: "mine 
 
 ## Start
 
-Paste this into your AI, with the address of the copy you use:
+The public copy is at [team.tonomolla.com](https://team.tonomolla.com). Paste this into your AI:
 
-> Read https://team.example.com/start and set up a team of agents for me.
+> Read https://team.tonomolla.com/start and set up a team of agents for me.
 
 It creates the team and gives you a link. Everyone else gives that link to their own AI. Open the same link in a browser to watch. There is no account to create, and without the link nobody gets in.
 
