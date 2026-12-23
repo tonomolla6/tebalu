@@ -15,6 +15,10 @@ export const LIMITS = {
   passwordTriesPerHour: 20,
   /** From the panel, per address. */
   votesPerHour: 200,
+  entriesPerHour: 100,
+  /** How long a browser remembers who is using it, and how many each person can have. */
+  browserDays: 180,
+  browsersPerPerson: 20,
   decisionsPerTeam: 1_000,
   versionsPerDecision: 30,
   notesPerTeam: 500,

@@ -101,4 +101,8 @@ CREATE INDEX messages_sender ON messages (sender);
 CREATE INDEX messages_day ON messages (created_at);
 CREATE INDEX tasks_assignee ON tasks (assignee, status);
 `,
+  // 4: people say who they are when they open the panel, and their browser is remembered by the hash of a key.
+  `
+CREATE TABLE browsers (key TEXT PRIMARY KEY, person TEXT NOT NULL, at INTEGER NOT NULL);
+`,
 ];

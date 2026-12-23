@@ -8,7 +8,7 @@
   const FEW = 6; // four on a phone
   const ORDER = { stuck: 0, working: 1, review: 2, free: 3 };
   /** What someone would see walking past each desk: how it is going and on what. */
-  const crew = $derived(data.members.filter((m) => !room.me || m.human === room.me).map((m) => {
+  const crew = $derived(data.members.map((m) => {
     const [stuck, doing, review, next] = [["blocked"], ["doing"], ["review"], ["todo"]].map((states) => room.tasksOf(m.name, ...states));
     const state = stuck.length ? "stuck" : doing.length ? "working" : review.length ? "review" : "free";
     return { m, state, task: [...stuck, ...doing, ...review, ...next][0] };
@@ -23,12 +23,12 @@
 </script>
 
 <header class="top"><h1>{t.views.today}</h1>
-  <div class="as" role="group" aria-label={t.as}><span>{t.as}</span>{#each ["", ...data.people.filter((p) => p.agents.length).map((p) => p.name)] as name}<button type="button" aria-pressed={room.me === name} onclick={() => room.look(name)}>{name || t.everyoneView}</button>{/each}</div>
+  {#if room.me}<div class="as" role="group" aria-label={t.as}>{#each [[false, t.mine], [true, t.everyoneView]] as [all, label]}<button type="button" aria-pressed={room.everyone === all} onclick={() => (room.everyone = all)}>{label}</button>{/each}</div>{/if}
 </header>
 
 <div class="today">
   <section class="needs" class:clear={!room.waiting.length} class:whole>
-    <h2>{room.me ? room.say(t.today.needsYou, { name: room.me }) : t.today.needs}</h2>
+    <h2>{room.me && !room.everyone ? room.say(t.today.needsYou, { name: room.me }) : t.today.needs}</h2>
     {#if room.waiting.length}
       <ul>{#each whole ? room.waiting : room.waiting.slice(0, FEW) as x (x.type + x.id)}<li><a href={x.type === "decision" ? `#votes/${x.id}` : `#board//${x.id}`}>
         <span class="kind">{x.type === "decision" ? t.today.vote : t.today.blocked}</span><strong>{x.title}</strong>

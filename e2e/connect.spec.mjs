@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
-import { expectAccessible, expectNoSidewaysScroll, team, watchErrors } from "./helpers.mjs";
+import { expectAccessible, expectNoSidewaysScroll, team, watchErrors, justLooking } from "./helpers.mjs";
 
 test("a chat app connects from the browser and lands inside the team", async ({ page, request }) => {
   const errors = watchErrors(page);
@@ -27,6 +27,7 @@ test("a chat app connects from the browser and lands inside the team", async ({ 
   expect(back.searchParams.get("state")).toBe("s1");
   const token = await (await request.post("/oauth/token", { form: { grant_type: "authorization_code", code: back.searchParams.get("code"), redirect_uri: callback, client_id: client.client_id, code_verifier: verifier } })).json();
   expect(token.access_token).toBeTruthy();
+  await justLooking(page);
   await page.goto(`${t.path}#team`);
   await expect(page.getByRole("main").getByText("Muse de Eva")).toBeVisible();
   expect(errors).toEqual([]);

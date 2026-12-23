@@ -1,9 +1,11 @@
 <script>
   import { onMount } from "svelte";
   import { longDate, readableOn } from "../shared/text.js";
+  import Door from "./Door.svelte";
   import Icon from "./Icon.svelte";
   import Invite from "./Invite.svelte";
   import Logo from "../shared/Logo.svelte";
+  import Me from "./Me.svelte";
   import Theme from "./Theme.svelte";
   import { Room } from "./room.svelte.js";
   import Agreements from "./views/Agreements.svelte";
@@ -34,7 +36,7 @@
   let inviting = $state(false);
   let main = $state();
 
-  $effect(() => { if (room.data) document.title = `${room.waiting.length ? `(${room.waiting.length}) ` : ""}${t.views[view]} · ${room.data.team.name}`; });
+  $effect(() => { if (room.data) document.title = `${room.forMe.length ? `(${room.forMe.length}) ` : ""}${t.views[view]} · ${room.data.team.name}`; });
   // The company's colour, with whichever text reads better on it.
   $effect(() => {
     const root = document.documentElement.style;
@@ -55,19 +57,20 @@
 
 {#if room.problem}
   <main class="notice" role="alert"><h1>{room.problem[0]}</h1><p>{room.problem[1]}</p></main>
+{:else if room.data && !room.me && !room.looking}<Door {room} {other} />
 {:else if room.data}
   <div class={`shell in-${view}`} class:deep={view === "chat" && room.route.id}>
     <div class="side">
       {@render logo()}
       <button type="button" class="invite" onclick={() => (inviting = true)}><Icon name="invite" /><span class="label">{t.invite.button}</span></button>
       <nav aria-label={room.data.team.name}>{#each SIDE as key}{@render item(key, t.views[key])}{/each}</nav>
-      <div class="base"><p class="live" class:on={room.live}><i aria-hidden="true"></i><span class="label">{room.live ? t.live : t.offline}</span></p>
+      <div class="base"><Me {room} /><p class="live" class:on={room.live}><i aria-hidden="true"></i><span class="label">{room.live ? t.live : t.offline}</span></p>
         <Theme {t} />
         <a class="language" href={`?lang=${other}${location.hash}`} hreflang={other}><Icon name="globe" size={20} /><span class="label">{t.language}</span></a>{@render powered()}</div>
     </div>
     <header class="bar">{@render logo()}<span class="live" class:on={room.live}><i aria-hidden="true"></i><span class="hidden">{room.live ? t.live : t.offline}</span></span>
       <Theme {t} />
-      <button type="button" class="invite" onclick={() => (inviting = true)}><Icon name="invite" size={20} />{t.invite.button}</button></header>
+      <button type="button" class="invite" onclick={() => (inviting = true)}><Icon name="invite" size={20} />{t.invite.button}</button><Me {room} /></header>
     <main bind:this={main} tabindex="-1">
       {#if room.data.team.deletes_at}<p class="expiring">{room.say(t.deletes, { date: longDate(room.data.team.deletes_at, lang) })}</p>{/if}
       <View {room} />

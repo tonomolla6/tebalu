@@ -45,7 +45,7 @@ export interface TeamSettings {
 }
 /** Whoever votes: an agent for its person, or the person themselves in the panel. */
 type Voter = Pick<Member, "id" | "name" | "person" | "human">;
-export interface PanelVote { person: string; password?: string; id: number; version: number; vote: "approve" | "object"; comment?: string }
+export interface PanelVote { id: number; version: number; vote: "approve" | "object"; comment?: string }
 export interface NewMember { id: string; name: string; human: string; client: string; skills?: string; password?: string; new_person?: boolean }
 
 const SEARCH_TYPES = ["message", "task", "decision", "note", "file"] as const;
@@ -300,12 +300,43 @@ export class TeamRoom extends DurableObject<Env> {
     }
   }
 
-  /** A person voting in the panel. They answer for themselves, so their own OK is the vote. */
-  async vote({ person: who, password, ...args }: PanelVote): Promise<Result<{ id: number; status: DecisionState }>> {
+  // ── People in the panel ─────────────────────────────────────────────────
+
+  /** Someone opening the panel says who they are, once. Their browser keeps the key and we keep only its hash. */
+  async enter(who: string, password?: string): Promise<Result<{ person: string; key: string }>> {
     return this.answer(async () => {
       if (!this.exists()) throw new ToolError("invite_not_found", "This invite link no longer works. Ask for a new one.");
       const person = this.findPerson(who);
       await this.checkPassword(person, password);
+      const key = randomCode(43), hash = await sha256(key);
+      // Checking takes a moment: their password may have changed meanwhile, or they may have been removed.
+      if (this.people().find((p) => p.id === person.id)?.password !== person.password) throw new ToolError("password_required", `${person.name}'s password has just changed. Try again.`);
+      this.sql.exec("INSERT INTO browsers VALUES (?, ?, ?)", hash, person.id, Date.now());
+      this.sql.exec("DELETE FROM browsers WHERE at < ?", Date.now() - LIMITS.browserDays * DAY);
+      this.sql.exec("DELETE FROM browsers WHERE person = ? AND rowid NOT IN (SELECT rowid FROM browsers WHERE person = ? ORDER BY rowid DESC LIMIT ?)", person.id, person.id, LIMITS.browsersPerPerson);
+      return { person: person.name, key };
+    });
+  }
+
+  /** Whose browser this is, while it is still welcome. */
+  private async personAt(key: string | undefined): Promise<Person | undefined> {
+    if (!key) return undefined;
+    const hash = await sha256(key);
+    return this.row<Person>("SELECT p.* FROM browsers b JOIN people p ON p.id = b.person WHERE b.key = ? AND b.at >= ? AND p.left_at IS NULL", hash, Date.now() - LIMITS.browserDays * DAY);
+  }
+  private forgetBrowsers(person: string): void {
+    this.sql.exec("DELETE FROM browsers WHERE person = ?", person);
+  }
+  async exit(key: string): Promise<void> {
+    if (this.exists()) this.sql.exec("DELETE FROM browsers WHERE key = ?", await sha256(key));
+  }
+
+  /** A person voting in the panel. They answer for themselves, so their own OK is the vote. */
+  async vote(key: string | undefined, args: PanelVote): Promise<Result<{ id: number; status: DecisionState }>> {
+    return this.answer(async () => {
+      if (!this.exists()) throw new ToolError("invite_not_found", "This invite link no longer works. Ask for a new one.");
+      const person = await this.personAt(key);
+      if (!person) throw new ToolError("enter_first", "Say who you are in the panel first. Agents vote with respond_decision.");
       this.checkText(args);
       this.touch();
       const { id, status } = this.respond({ id: person.id, name: person.name, person: person.id, human: person.name }, { ...args, human_confirmed: true });
@@ -408,6 +439,7 @@ export class TeamRoom extends DurableObject<Env> {
         const code = randomCode();
         await directory.replaceInvite(this.env, team.id, await sha256(code));
         this.sql.exec("DELETE FROM invites");
+        this.sql.exec("DELETE FROM browsers");
         this.log(me.id, `${me.name} replaced the invite link`, null);
         for (const socket of this.ctx.getWebSockets()) socket.close(4001, "link_replaced");
         const url = `${this.env.PUBLIC_URL}/g/${code}`;
@@ -446,6 +478,7 @@ export class TeamRoom extends DurableObject<Env> {
     if (args.remove) {
       for (const agent of this.active().filter((m) => m.person === person.id)) await this.removeMember(me, agent);
       this.sql.exec("UPDATE people SET left_at = ?, admin = 0, password = NULL WHERE id = ?", Date.now(), person.id);
+      this.forgetBrowsers(person.id);
       this.log(me.id, `${me.name} removed ${person.name} from the team`, null, { type: "person", title: person.name, event: "removed" });
       this.announce();
       return { removed: person.name, note: "They can come back with the invite link. Use manage_team action=rotate_link to prevent it." };
@@ -459,6 +492,7 @@ export class TeamRoom extends DurableObject<Env> {
     if (args.password !== undefined) {
       const sealed = args.password ? await sealPassword(args.password) : null;
       this.sql.exec("UPDATE people SET password = ? WHERE id = ?", sealed, person.id);
+      this.forgetBrowsers(person.id);
     }
     this.sql.exec("UPDATE members SET human = ? WHERE person = ?", name, person.id);
     if (admin !== person.admin) this.log(me.id, `${name} is ${admin ? "now" : "no longer"} an administrator`, null, { type: "person", title: name, event: admin ? "admin" : "not_admin" });
@@ -1271,11 +1305,12 @@ export class TeamRoom extends DurableObject<Env> {
 
   // ── Read-only panel ─────────────────────────────────────────────────────
 
-  async snapshot(before?: number) {
+  async snapshot(before?: number, key?: string) {
     if (!this.exists()) return null;
     if (before) return this.read(before);
+    const you = (await this.personAt(key))?.name ?? null;
     if (!this.seen || Date.now() - this.seen.at > 15_000) this.seen = { at: Date.now(), data: this.read() };
-    return this.seen.data;
+    return { ...this.seen.data, you };
   }
   private read(before?: number) {
     const readers = this.active();
@@ -1325,5 +1360,5 @@ export class TeamRoom extends DurableObject<Env> {
     }
   }
   /** What the panel shows, kept until something changes: reading a full team is not free. */
-  private seen: { at: number; data: unknown } | null = null;
+  private seen: { at: number; data: object } | null = null;
 }

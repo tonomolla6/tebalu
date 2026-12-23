@@ -13,7 +13,7 @@
   const before = $derived(d.version > 1 ? d.versions.at(-2).text : d.before);
   const people = $derived([...d.votes.map((v) => ({ name: v.by, v })), ...(closed ? [] : d.waiting_for.map((name) => ({ name, v: null })))]);
   const said = $derived(d.votes.filter((v) => v.comment));
-  const mine = $derived(closed && !room.voted.includes(d.id) ? undefined : d.votes.find((v) => v.by === room.voter));
+  const mine = $derived(closed && !room.voted.includes(d.id) ? undefined : d.votes.find((v) => v.by === room.me));
   let whole = $state(false), copied = $state(false), casting = $state(""), again = $state(false);
   async function copy() {
     const text = room.say(t.votes.prompt, { id: d.id });
@@ -35,6 +35,10 @@
     {#if !closed}
       {#if mine && !again}
         <p class={`voted ${mine.vote}`}><Icon name={mine.vote === "approve" ? "check" : "comment"} size={20} /><span>{mine.vote === "approve" ? t.cast.said : t.cast.asked}</span><button type="button" class="link" onclick={() => (again = true)}>{t.cast.again}</button></p>
+      {:else if !room.me}
+        <div class="choices one"><button type="button" onclick={room.door}>{t.cast.enter}</button></div>
+      {:else if !mine && !d.waiting_for.includes(room.me)}
+        <p class="voted soft">{t.cast.notYours}</p>
       {:else}
         <div class="choices"><button type="button" class="yes" onclick={() => (casting = "approve")}><Icon name="check" size={20} />{t.cast.agree}</button><button type="button" onclick={() => (casting = "object")}>{t.cast.ask}</button></div>
       {/if}

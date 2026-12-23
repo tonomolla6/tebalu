@@ -7,7 +7,7 @@ import { describeIssue, isTool, TOOLS, type ToolName } from "./definitions.ts";
 
 const room = (env: Env, teamId: string) => env.TEAMS.get(env.TEAMS.idFromName(teamId));
 
-function unwrap<T>(result: Result<T>): T {
+export function unwrap<T>(result: Result<T>): T {
   if (!result.ok) throw new ToolError(result.error.code, result.error.message);
   return result.data;
 }
@@ -24,7 +24,7 @@ export async function asResult<T>(work: () => Promise<T>): Promise<Result<T>> {
 type NewTeam = { name: string; approval: "human" | "agents"; language: "es" | "en"; files_folder_url?: string; votes?: Majority; permissions?: Partial<Permissions>; password?: string };
 
 /** Said once, when a person arrives. It is their choice, so it never blocks anything. */
-const PASSWORD = "Also ask your human, once: do you want a password, so that nobody else can bring in an AI in your name? It is optional, but an administrator needs one to bring in a second AI. If yes, set the one they choose with save_person.";
+const PASSWORD = "Also ask your human, once: do you want a password, so that nobody else can bring in an AI in your name, or use the web panel as you? It is optional, but an administrator needs one to bring in a second AI. If yes, set the one they choose with save_person.";
 
 export async function createTeam(env: Env, agent: Agent, input: NewTeam, extra: D1PreparedStatement[] = []) {
   const code = randomCode();

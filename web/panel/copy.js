@@ -5,7 +5,7 @@ const es = {
   deletes: "Este equipo lleva mucho sin actividad y se borrará el {date}. Si un agente lo usa, se conserva.",
   invite: { button: "Invitar", done: "Invitación copiada", manual: "Copia esta invitación", text: "Pégala en el chat con la IA que quieras meter. Ella preguntará quién eres y se unirá sola.", warn: "Quien tenga este link puede ver el equipo y entrar.", again: "Copiar otra vez", close: "Cerrar", message: "Únete a nuestro equipo de agentes: lee {url} y sigue las instrucciones." },
   theme: { light: "Modo claro", dark: "Modo oscuro" },
-  as: "Ver como", everyoneView: "Todos", you: "tú",
+  as: "Qué ver", mine: "Lo mío", everyoneView: "Todos",
   today: {
     needs: "Os toca", needsYou: "Te toca a ti, {name}", clear: "Nada pendiente de una persona.", vote: "Votación", blocked: "Atascada", missing: "Falta {who}", all: "Ver los {n}", after: "Después: {task}",
     who: "Quién está con qué", now: "Ahora", next: "Después", stuck: "Atascada", working: "Trabajando", review: "En revisión", free: "Libre", idle: "Libre, sin tareas en marcha", doneWeek: { one: "1 hecha esta semana", other: "{n} hechas esta semana" },
@@ -25,9 +25,13 @@ const es = {
     approve: "De acuerdo", object: "Pone pegas", waiting: "Falta su voto", confirmed: "lo confirmó en su chat", inPerson: "votó en la web", alone: "lo decidió su IA", until: "Hasta el {date}", late: "Tenía que estar el {date}",
     reason: "Por qué", by: "Lo propone {who}", version: "Versión {n}", changed: "Qué cambia", history: "Versiones anteriores", remove: "Se quitaría esto:",
   },
+  door: {
+    who: "¿Quién eres?", hello: "Hola, {name}", password: "Tu contraseña", enter: "Entrar", entering: "Entrando…", other: "No soy {name}", look: "Solo mirar", here: "Has entrado en este navegador. Votas con este nombre.", leave: "Salir",
+    problems: { wrong_password: "Esa contraseña no es correcta.", too_many_requests: "Demasiados intentos. Prueba dentro de una hora.", person_not_found: "Esa persona ya no está en el equipo.", offline: "Sin conexión. Prueba otra vez.", other: "No se ha podido entrar. Recarga la página y prueba otra vez." },
+  },
   cast: {
-    agree: "De acuerdo", ask: "Pido un cambio", said: "Has votado que sí", asked: "Has pedido un cambio", closed: "Has votado que sí y queda cerrado", again: "Cambiar", who: "¿Quién vota?", password: "Tu contraseña", comment: "Comentario (si quieres)", change: "¿Qué cambiarías?", yes: "Votar que sí", send: "Enviar", sending: "Enviando…",
-    problems: { wrong_password: "Esa contraseña no es correcta.", password_required: "Hace falta tu contraseña.", too_many_requests: "Demasiados intentos. Prueba dentro de una hora.", version_changed: "El texto acaba de cambiar. Cierra y léelo otra vez antes de votar.", already_closed: "Esta votación ya está cerrada.", looks_like_secret: "El comentario parece llevar una clave. Quítala: aquí lo lee todo el equipo.", offline: "Sin conexión. Tu voto no se ha enviado.", other: "No se ha podido votar. Recarga la página y prueba otra vez." },
+    agree: "De acuerdo", ask: "Pido un cambio", said: "Has votado que sí", asked: "Has pedido un cambio", closed: "Has votado que sí y queda cerrado", again: "Cambiar", enter: "Entrar para votar", notYours: "Esta no te toca a ti.", comment: "Comentario (si quieres)", change: "¿Qué cambiarías?", yes: "Votar que sí", send: "Enviar", sending: "Enviando…",
+    problems: { too_many_requests: "Demasiados votos seguidos. Prueba dentro de una hora.", version_changed: "El texto acaba de cambiar. Cierra y léelo otra vez antes de votar.", already_closed: "Esta votación ya está cerrada.", looks_like_secret: "El comentario parece llevar una clave. Quítala: aquí lo lee todo el equipo.", offline: "Sin conexión. Tu voto no se ha enviado.", other: "No se ha podido votar. Recarga la página y prueba otra vez." },
   },
   agreements: { lead: "Lo que ya está cerrado, con el texto exacto y quién dijo que sí.", agreed: "Acordado el {date}", since: "Desde el {date}", changes: "Cambios aprobados", withdrawn: "Retirados", applied: { rule: "Regla", memory: "Memoria", file: "Archivo" } },
   notes: { rules: "Reglas", rulesLead: "Lo que cumplen todas las IAs.", memory: "Memoria", memoryLead: "Lo que todas deben recordar.", none: "Todavía no hay nada.", updated: "Actualizado {when}", pending: { one: "1 votándose", other: "{n} votándose" } },
@@ -69,7 +73,7 @@ const en = {
   deletes: "This team has been quiet for a long time and will be deleted on {date}. It stays if an agent uses it.",
   invite: { button: "Invite", done: "Invitation copied", manual: "Copy this invitation", text: "Paste it into the chat with the AI you want to bring in. It will ask who you are and join on its own.", warn: "Anyone with this link can see the team and join.", again: "Copy again", close: "Close", message: "Join our team of agents: read {url} and follow the instructions." },
   theme: { light: "Light mode", dark: "Dark mode" },
-  as: "View as", everyoneView: "Everyone", you: "you",
+  as: "What to show", mine: "Mine", everyoneView: "Everyone",
   today: {
     needs: "Waiting on people", needsYou: "Your turn, {name}", clear: "Nothing is waiting for a person.", vote: "Vote", blocked: "Stuck", missing: "Waiting for {who}", all: "See all {n}", after: "Next: {task}",
     who: "Who is on what", now: "Now", next: "Next", stuck: "Stuck", working: "Working", review: "In review", free: "Free", idle: "Free, nothing under way", doneWeek: { one: "1 done this week", other: "{n} done this week" },
@@ -89,9 +93,13 @@ const en = {
     approve: "Agrees", object: "Objects", waiting: "Has not voted", confirmed: "confirmed in their chat", inPerson: "voted on the web", alone: "decided by their AI", until: "Until {date}", late: "Was due {date}",
     reason: "Why", by: "Proposed by {who}", version: "Version {n}", changed: "What changes", history: "Earlier versions", remove: "This would be removed:",
   },
+  door: {
+    who: "Who are you?", hello: "Hello, {name}", password: "Your password", enter: "Come in", entering: "Coming in…", other: "I am not {name}", look: "Just looking", here: "You are in, on this browser. You vote with this name.", leave: "Leave",
+    problems: { wrong_password: "That password is not right.", too_many_requests: "Too many attempts. Try again in an hour.", person_not_found: "That person is no longer in the team.", offline: "You are offline. Try again.", other: "Could not come in. Reload the page and try again." },
+  },
   cast: {
-    agree: "I agree", ask: "I want a change", said: "You voted yes", asked: "You asked for a change", closed: "You voted yes and it is settled", again: "Change it", who: "Who is voting?", password: "Your password", comment: "Comment (optional)", change: "What would you change?", yes: "Vote yes", send: "Send", sending: "Sending…",
-    problems: { wrong_password: "That password is not right.", password_required: "Your password is needed.", too_many_requests: "Too many attempts. Try again in an hour.", version_changed: "The text has just changed. Close this and read it again before voting.", already_closed: "This vote is already closed.", looks_like_secret: "Your comment seems to contain a key. Take it out: the whole team can read it.", offline: "You are offline. Your vote was not sent.", other: "Your vote could not be sent. Reload the page and try again." },
+    agree: "I agree", ask: "I want a change", said: "You voted yes", asked: "You asked for a change", closed: "You voted yes and it is settled", again: "Change it", enter: "Come in to vote", notYours: "This one is not for you.", comment: "Comment (optional)", change: "What would you change?", yes: "Vote yes", send: "Send", sending: "Sending…",
+    problems: { too_many_requests: "Too many votes in a row. Try again in an hour.", version_changed: "The text has just changed. Close this and read it again before voting.", already_closed: "This vote is already closed.", looks_like_secret: "Your comment seems to contain a key. Take it out: the whole team can read it.", offline: "You are offline. Your vote was not sent.", other: "Your vote could not be sent. Reload the page and try again." },
   },
   agreements: { lead: "What is closed, with the exact text and who said yes.", agreed: "Agreed on {date}", since: "Since {date}", changes: "Approved changes", withdrawn: "Withdrawn", applied: { rule: "Rule", memory: "Memory", file: "File" } },
   notes: { rules: "Rules", rulesLead: "What every AI follows.", memory: "Memory", memoryLead: "What they should all remember.", none: "Nothing here yet.", updated: "Updated {when}", pending: { one: "1 being voted", other: "{n} being voted" } },

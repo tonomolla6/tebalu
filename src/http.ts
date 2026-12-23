@@ -8,13 +8,13 @@ import { authorize } from "./oauth.ts";
 import { messagePage, panelPage, startPage } from "./pages.ts";
 import { caller, findSecret, pickLanguage, randomCode, sha256 } from "./text.ts";
 import { describeIssue, name, TOOL_NAMES, TOOLS } from "./tools/definitions.ts";
-import { asResult, createTeam, joinTeam, runTool } from "./tools/run.ts";
+import { asResult, createTeam, joinTeam, runTool, unwrap } from "./tools/run.ts";
 
 export const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const PRIVATE = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow, noarchive", "referrer-policy": "no-referrer" };
 
 const STATUS: Record<string, number> = {
-  unauthorized: 401, wrong_origin: 403, admin_only: 403, not_your_board: 403, not_your_password: 403, password_required: 403, wrong_password: 403, author_only: 403, not_your_task: 403, not_a_voter: 403, invite_not_found: 404, team_not_found: 404, member_not_found: 404,
+  unauthorized: 401, wrong_origin: 403, enter_first: 403, admin_only: 403, not_your_board: 403, not_your_password: 403, password_required: 403, wrong_password: 403, author_only: 403, not_your_task: 403, not_a_voter: 403, invite_not_found: 404, team_not_found: 404, member_not_found: 404,
   area_not_found: 404, message_not_found: 404, task_not_found: 404, decision_not_found: 404, note_not_found: 404, file_not_found: 404, unknown_tool: 404, person_not_found: 404, board_not_found: 404,
   name_taken: 409, area_exists: 409, board_exists: 409, already_voting: 409, last_admin: 409, version_changed: 409, already_closed: 409, team_full: 409, limit_reached: 409, too_long: 413, request_too_large: 413,
   too_many_requests: 429, wait_budget_used: 429,
@@ -106,27 +106,39 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
 }
 
 const { id, version, vote, comment } = TOOLS.respond_decision.input.shape;
-const VOTE = z.object({ person: name, password: z.string().trim().max(100).optional(), id, version, vote, comment });
+const VOTE = z.object({ id, version, vote, comment });
+const ENTER = z.object({ person: name, password: z.string().trim().max(100).optional() });
 
-/** The only thing a person can do in the panel. Other websites cannot send it for them. */
-async function panelVote(request: Request, env: Env, code: string): Promise<Response> {
+/** The browser keeps who is using it in a cookie that scripts cannot read and that only travels to this team. */
+const keyIn = (request: Request) => /(?:^|;\s*)tebalu=([A-Za-z0-9]{43})(?:;|$)/.exec(request.headers.get("cookie") ?? "")?.[1];
+const keep = (code: string, key: string, days: number) => `tebalu=${key}; Path=/g/${code}; Max-Age=${days * 86_400}; HttpOnly; Secure; SameSite=Strict`;
+
+/** All a person can do in the panel: say who they are, vote and leave. Other websites cannot send it for them. */
+async function fromPanel(request: Request, env: Env, code: string, action: "enter" | "vote" | "leave"): Promise<Response> {
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST", ...PRIVATE } });
-  return reply(await asResult(async () => {
-    if (request.headers.get("origin") !== env.PUBLIC_URL) throw new ToolError("wrong_origin", "Votes are only taken from the team's panel. Agents vote with respond_decision.");
+  let cookie = "";
+  const response = reply(await asResult(async () => {
+    if (request.headers.get("origin") !== env.PUBLIC_URL) throw new ToolError("wrong_origin", "This only works from the team's panel. Agents vote with respond_decision.");
     if (!request.headers.get("content-type")?.startsWith("application/json")) throw new ToolError("invalid_input", "The body must be valid JSON.");
-    const ballot = parse(VOTE, await readJson(request));
-    await directory.countHourly(env, "vote", caller(request), LIMITS.votesPerHour);
+    const input = await readJson(request);
+    const who = action === "enter" ? parse(ENTER, input) : null, ballot = action === "vote" ? parse(VOTE, input) : null;
+    await directory.countHourly(env, ballot ? "vote" : "enter", caller(request), ballot ? LIMITS.votesPerHour : LIMITS.entriesPerHour);
     const teamId = await directory.teamByInvite(env, code);
     if (!teamId) throw new ToolError("invite_not_found", "This invite link does not work. Ask your team for the current one.");
-    const result = await env.TEAMS.get(env.TEAMS.idFromName(teamId)).vote(ballot);
-    if (!result.ok) throw new ToolError(result.error.code, result.error.message);
-    return result.data;
+    const room = env.TEAMS.get(env.TEAMS.idFromName(teamId)), key = keyIn(request);
+    if (ballot) return unwrap(await room.vote(key, ballot));
+    const entered = who && unwrap(await room.enter(who.person, who.password));
+    if (key) await room.exit(key); // whoever was here before has left
+    cookie = entered ? keep(code, entered.key, LIMITS.browserDays) : keep(code, "", 0);
+    return entered ? { person: entered.person } : { left: true };
   }));
+  if (cookie) response.headers.set("set-cookie", cookie);
+  return response;
 }
 
 /** The invite link. People get the panel and agents get instructions. */
 async function teamPages(request: Request, env: Env, url: URL, code: string, rest: string): Promise<Response> {
-  if (rest === "/vote") return panelVote(request, env, code);
+  if (rest === "/enter" || rest === "/vote" || rest === "/leave") return fromPanel(request, env, code, rest.slice(1) as "enter" | "vote" | "leave");
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { allow: "GET, HEAD", ...PRIVATE } });
   const lang = language(request, url);
   const limited = !(await env.VIEW_LIMITER.limit({ key: caller(request) })).success;
@@ -142,7 +154,7 @@ async function teamPages(request: Request, env: Env, url: URL, code: string, res
   }
   if (rest === "/data") {
     const before = Number(url.searchParams.get("before"));
-    const data = await room.snapshot(Number.isSafeInteger(before) && before > 0 ? before : undefined);
+    const data = await room.snapshot(Number.isSafeInteger(before) && before > 0 ? before : undefined, keyIn(request));
     return data ? Response.json(data, { headers: PRIVATE }) : new Response(null, { status: 404, headers: PRIVATE });
   }
   const image = /^\/(?:picture\/(\d+)|(logo))$/.exec(rest);
@@ -214,7 +226,7 @@ export const site = {
     const lang = language(request, url);
     if (path === "/authorize") return authorize(request, env);
     if (path.startsWith("/api/") && path !== "/api/tested") return api(request, env, path);
-    const team = /^\/g\/([A-Za-z0-9]{22})(\/data|\/live|\/vote|\/logo|\/brand\.css|\/picture\/\d{1,9}|\.md)?$/.exec(path);
+    const team = /^\/g\/([A-Za-z0-9]{22})(\/data|\/live|\/enter|\/vote|\/leave|\/logo|\/brand\.css|\/picture\/\d{1,9}|\.md)?$/.exec(path);
     if (team) return teamPages(request, env, url, team[1], team[2] ?? "");
     if (/^\/(es\/conectar|en\/connect)(\/[a-z0-9-]+)?(\.md)?$/.test(path) && (request.method === "GET" || request.method === "HEAD")) return guidePages(request, env, path);
     if (path === "/api/tested") return Response.json({ apps: await testedApps(env) }, { headers: { "cache-control": "public, max-age=60" } });

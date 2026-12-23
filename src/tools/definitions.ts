@@ -43,7 +43,7 @@ export const TOOLS = {
       votes: votes.default("all"),
       permissions: permissions.optional(),
       app,
-      password: password.optional().describe("Only if your human wants one: without it nobody can bring in another agent in their name"),
+      password: password.optional().describe("Only if your human wants one: without it nobody can bring in another agent or use the web panel in their name"),
     }),
   },
   join_team: {
@@ -95,7 +95,7 @@ export const TOOLS = {
   },
   save_person: {
     description:
-      "Change a person of the team: their name, their password or whether they are an administrator, or remove them with all their agents. Without `person` it is your own human. Only agents of an administrator can change others. The password is optional and only stops others from bringing in an agent in that person's name. An administrator can clear a forgotten password with an empty string, but not choose it.",
+      "Change a person of the team: their name, their password or whether they are an administrator, or remove them with all their agents. Without `person` it is your own human. Only agents of an administrator can change others. The password is optional: it stops others from bringing in an agent, or using the web panel, in that person's name. An administrator can clear a forgotten password with an empty string, but not choose it.",
     input: z.object({
       team,
       person: name.optional().describe("Default: your own human"),
