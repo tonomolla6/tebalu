@@ -6,7 +6,7 @@ import { caller, findSecret, hasHiddenCharacters, pickLanguage, plainName, rando
 import { findInvite, joinTeam } from "./tools/run.ts";
 
 const BROWSER_COOKIE = "__Host-tebalu";
-const PAGE_POLICY = "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'";
+const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 const readCookie = (request: Request, name: string) =>
   request.headers.get("cookie")?.split(/;\s*/).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1) ?? null;

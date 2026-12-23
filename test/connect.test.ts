@@ -68,6 +68,7 @@ describe("OAuth", () => {
     expect(html).not.toContain("<script>alert(1)");
     expect([...html.matchAll(/<input[^>]+name="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(["handle", "human", "invite", "name", "new_person", "password"]);
     expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(page.headers.get("content-security-policy")).toContain("script-src 'self'"); // the light or dark choice is read before painting
     expect(page.headers.get("cache-control")).toContain("no-store");
   });
 

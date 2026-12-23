@@ -214,6 +214,21 @@ test("a vote can be handed to an AI with one button", async ({ page, request, co
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(String(t.open));
 });
 
+test("a team that has just started looks finished too", async ({ page, request }) => {
+  const errors = watchErrors(page);
+  const t = await team(request);
+  await t.luis("save_note", { kind: "rule", title: "Tono", body: "Corto y claro." });
+  await t.ana("propose_decision", { title: "Cláusula 4", text: "Se paga en 30 días." });
+  await page.setViewportSize(SIZES.desktop);
+  await visit(page, t.path, "today");
+  for (const face of await page.locator(".desk .portrait").all()) expect((await face.boundingBox()).width).toBeLessThanOrEqual(220);
+  await expect(page.locator(".side .count.hot").first()).toHaveCSS("color", "rgb(255, 255, 255)");
+  await visit(page, t.path, "notes");
+  await expect(page.locator(".memory")).toContainText("Todavía no hay nada");
+  await expectAccessible(page);
+  expect(errors).toEqual([]);
+});
+
 test("files can be seen as a grid or as a list", async ({ page, request }) => {
   const t = await busyTeam(request);
   await visit(page, t.path, "files");

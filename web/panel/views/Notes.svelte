@@ -15,8 +15,8 @@
 {#if !room.data.notes.length && !voting("rule") && !voting("memory")}<Empty {room} kind="notes" />{:else}
   <div class="wall">
     <section class="poster">{@render head("rule", t.notes.rules)}
-      <ol>{#each of("rule").reverse() as n (n.id)}<li><details open={wide}><summary>{n.title}</summary><p class="text"><Rich text={n.body} /></p></details></li>{/each}</ol></section>
+      <ol>{#each of("rule").reverse() as n (n.id)}<li><details open={wide}><summary>{n.title}</summary><p class="text"><Rich text={n.body} /></p></details></li>{/each}</ol>{#if !of("rule").length}<p class="none">{t.notes.none}</p>{/if}</section>
     <section class="memory">{@render head("memory", t.notes.memory)}
-      <ul>{#each of("memory") as n (n.id)}<li class={`paper-${n.id % 4}`}><h3>{n.title}</h3><p class="text"><Rich text={n.body} /></p><Face {room} name={n.by} size={28} /></li>{/each}</ul></section>
+      <ul>{#each of("memory") as n (n.id)}<li class={`paper-${n.id % 4}`}><h3>{n.title}</h3><p class="text"><Rich text={n.body} /></p><Face {room} name={n.by} size={28} /></li>{/each}</ul>{#if !of("memory").length}<p class="none">{t.notes.none}</p>{/if}</section>
   </div>
 {/if}
