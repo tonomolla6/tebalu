@@ -34,3 +34,16 @@ test("every guide opens, fits and is accessible", async ({ page, request }) => {
     await expectAccessible(page);
   }
 });
+
+test("an app shows as tested as soon as somebody has worked from it", async ({ page, request }) => {
+  const { team: createTeam } = await import("./helpers.mjs");
+  const t = await createTeam(request);
+  const headers = { authorization: `Bearer ${t.token}`, accept: "application/json, text/event-stream" };
+  const send = (data) => request.post("/mcp", { headers, data: { jsonrpc: "2.0", id: 1, ...data } });
+  await send({ method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "muse", version: "9.9" } } });
+  await send({ method: "tools/call", params: { name: "check_in", arguments: {} } });
+  await page.goto("/es/conectar/muse");
+  await expect(page.locator(".trust:visible")).toContainText("9.9");
+  await page.goto("/es/conectar");
+  await expect(page.locator(".proven")).toContainText("Muse");
+});

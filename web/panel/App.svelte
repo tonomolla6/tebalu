@@ -3,6 +3,8 @@
   import { longDate, readableOn } from "../shared/text.js";
   import Icon from "./Icon.svelte";
   import Invite from "./Invite.svelte";
+  import Logo from "../shared/Logo.svelte";
+  import Theme from "./Theme.svelte";
   import { Room } from "./room.svelte.js";
   import Agreements from "./views/Agreements.svelte";
   import Board from "./views/Board.svelte";
@@ -49,7 +51,7 @@
 
 {#snippet logo()}<a class="logo" href="#today">{#if brand.logo}<img src={base + brand.logo} alt="" height="40">{/if}<strong>{room.data.team.name}</strong></a>{/snippet}
 {#snippet item(key, label)}<a href={`#${key}`} aria-current={view === key ? "page" : undefined}><Icon name={key} /><span class="label">{label}</span>{#if key === "votes" && room.pending.length}<span class="count hot">{room.pending.length}</span>{:else if room.counts[key]}<span class="count">{room.counts[key]}</span>{/if}</a>{/snippet}
-{#snippet powered()}<a class="powered" href="/" target="_blank" rel="noopener">{t.powered} <b>Tebalu</b></a>{/snippet}
+{#snippet powered()}<a class="powered" href="/" target="_blank" rel="noopener">{t.powered} <Logo /></a>{/snippet}
 
 {#if room.problem}
   <main class="notice" role="alert"><h1>{room.problem[0]}</h1><p>{room.problem[1]}</p></main>
@@ -60,9 +62,11 @@
       <button type="button" class="invite" onclick={() => (inviting = true)}><Icon name="invite" /><span class="label">{t.invite.button}</span></button>
       <nav aria-label={room.data.team.name}>{#each SIDE as key}{@render item(key, t.views[key])}{/each}</nav>
       <div class="base"><p class="live" class:on={room.live}><i aria-hidden="true"></i><span class="label">{room.live ? t.live : t.offline}</span></p>
+        <Theme {t} />
         <a class="language" href={`?lang=${other}${location.hash}`} hreflang={other}><Icon name="globe" size={20} /><span class="label">{t.language}</span></a>{@render powered()}</div>
     </div>
     <header class="bar">{@render logo()}<span class="live" class:on={room.live}><i aria-hidden="true"></i><span class="hidden">{room.live ? t.live : t.offline}</span></span>
+      <Theme {t} />
       <button type="button" class="invite" onclick={() => (inviting = true)}><Icon name="invite" size={20} />{t.invite.button}</button></header>
     <main bind:this={main} tabindex="-1">
       {#if room.data.team.deletes_at}<p class="expiring">{room.say(t.deletes, { date: longDate(room.data.team.deletes_at, lang) })}</p>{/if}

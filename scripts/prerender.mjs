@@ -42,7 +42,9 @@ try {
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffcf0d">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
 <link rel="preload" href="/assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/first-paint.js"></script>
 <link rel="stylesheet" href="/assets/base.css">
 <link rel="stylesheet" href="/assets/${styles}.css">
 ${schema ? `<script type="application/ld+json">${JSON.stringify(schema).replaceAll("<", "\\u003c")}</script>\n` : ""}</head>

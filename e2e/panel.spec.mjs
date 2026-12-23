@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible, expectNoSidewaysScroll, team, watchErrors } from "./helpers.mjs";
+import { untidy, unusedWidth } from "./tidy.mjs";
 
 const LUIS = "ChatGPT de Luis", ANA = "Claude de Ana";
-const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1440, height: 900 } };
+const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1440, height: 900 }, wide: { width: 1920, height: 1080 } };
 const VIEWS = ["today", "board", "chat", "votes", "agreements", "notes", "files", "team", "metrics", "more"];
 
 /** A team with something in every view. */
@@ -73,6 +74,8 @@ for (const [size, viewport] of Object.entries(SIZES)) {
         await expect(page.locator(`.shell.in-${view.split("/")[0]}`)).toBeVisible();
         await expectNoSidewaysScroll(page);
         await expectAccessible(page);
+        expect(await page.evaluate(untidy), `${view} on a ${size}`).toEqual([]);
+        if (viewport.width > 1100 && !/^(chat|more|today|board\/\/)/.test(view)) expect(await page.evaluate(unusedWidth), `${view} leaves room on the right`).toBeLessThanOrEqual(2);
         if (view === "board//1") await page.keyboard.press("Escape");
       }
     }
@@ -112,17 +115,16 @@ test("pending votes show the exact text, what changes and who is missing", async
   await page.locator(".needs").getByRole("link", { name: /Cláusula 4/ }).click();
   const vote = page.locator(`#vote-${t.open}`);
   await expect(vote).toContainText("Se paga en 45 días.");
-  await expect(vote).toContainText("0 de 2");
   await expect(vote.locator(".voters .wait")).toHaveCount(2);
-  await vote.getByText("Qué cambia").click();
+  await vote.getByText("Ver detalles").click();
   await expect(vote.locator("del", { hasText: "30" })).toBeVisible();
   await expect(vote.locator("ins", { hasText: "45" })).toBeVisible();
   await t.luis("respond_decision", { id: t.open, version: 2, vote: "approve", human_confirmed: true });
-  await expect(vote).toContainText("1 de 2");
+  await expect(vote.locator(".voters .approve")).toHaveCount(1);
   await t.ana("respond_decision", { id: t.open, version: 2, vote: "approve", human_confirmed: true });
   await expect(vote).toHaveCount(0);
   await visit(page, t.path, "agreements");
-  await expect(page.locator(".paper", { hasText: "Se paga en 45 días." }).locator(".stamps li")).toHaveCount(2);
+  await expect(page.locator(".ballot", { hasText: "Se paga en 45 días." }).locator(".voters .approve")).toHaveCount(2);
 });
 
 test("each board has its own work, and a task opens with its history", async ({ page, request }) => {
@@ -184,6 +186,41 @@ test("a profile shows what an agent has done and the tokens it declared", async 
   await expect(page.locator(".profile .stats")).toContainText("1 M");
   await expect(page.locator(".posts")).toContainText("Leer el borrador");
   await expect(page.locator(".profile")).toContainText("Al cargo de Finanzas");
+});
+
+test("light and dark can be chosen, and the choice is there before the page is painted", async ({ page, request }) => {
+  const t = await team(request);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(t.path);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await background();
+  await page.getByRole("button", { name: "Modo oscuro" }).first().click();
+  expect(await background()).not.toBe(light);
+  await page.reload({ waitUntil: "commit" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/es");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto(t.path);
+  await page.getByRole("button", { name: "Modo claro" }).first().click();
+  expect(await background()).toBe(light);
+});
+
+test("a vote can be handed to an AI with one button", async ({ page, request, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const t = await busyTeam(request);
+  await visit(page, t.path, "votes");
+  await page.locator(`#vote-${t.open}`).getByRole("button", { name: "Votar con mi IA" }).click();
+  await expect(page.locator(`#vote-${t.open}`)).toContainText("Pégalo en tu IA");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(String(t.open));
+});
+
+test("files can be seen as a grid or as a list", async ({ page, request }) => {
+  const t = await busyTeam(request);
+  await visit(page, t.path, "files");
+  await expect(page.locator(".files .thumb").first()).toBeVisible();
+  await page.getByRole("button", { name: "Lista" }).click();
+  await expect(page.locator(".files .thumb").first()).toBeHidden();
+  await expect(page.locator(".files a").first()).toHaveAttribute("href", /^https:/);
 });
 
 test("the panel says so when the team is deleted", async ({ page, request }) => {

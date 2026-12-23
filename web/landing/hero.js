@@ -1,7 +1,9 @@
 // Puts the live room behind the first screen and keeps the bubbles, the people and the button in step with it.
 import { attention } from "./moves.js";
 
-const calm = matchMedia("(prefers-reduced-motion: reduce)"), dark = matchMedia("(prefers-color-scheme: dark)");
+import { darkness } from "../shared/theme.js";
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), dark = darkness;
 
 export async function hero() {
   const section = document.querySelector(".room"), scene = section?.querySelector(".scene");
@@ -25,7 +27,7 @@ export async function hero() {
 
   const layout = () => {
     const all = section.getBoundingClientRect(), box = scene.getBoundingClientRect(), wide = innerWidth >= 1000;
-    const top = wide ? 216 : scene.classList.contains("still") ? scene.querySelector(".talk").offsetHeight + 14 : innerWidth > 720 ? 150 : 100, span = wide ? 6.07 : 5.72;
+    const top = wide ? 216 : innerWidth <= 720 ? 100 : scene.classList.contains("still") ? scene.querySelector(".talk").offsetHeight + 14 : 150, span = wide ? 6.07 : 5.72;
     const unit = Math.min(box.width / (wide ? 7.75 : 5.35), (box.height - top) / span);
     const y = box.height - unit * (wide ? 2.05 : 1.74);
     scene.style.setProperty("--u", `${unit}px`); scene.style.setProperty("--y", `${y}px`);

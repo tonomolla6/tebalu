@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import clients from "../src/guides/clients.json";
-import tested from "../src/guides/tested.json";
 import { request } from "./helpers.ts";
 
 const text = async (path: string, accept = "*/*") => {
@@ -38,9 +37,6 @@ describe("the list of apps", () => {
       if (c.header_variant) expect(c.header_variant, c.id).toMatch(/\{token\}|TOKEN/);
     }
   });
-  it("only claims to have tested what is in the list", () => {
-    for (const id of Object.keys(tested)) expect(all.map((c) => c.id)).toContain(id);
-  });
 });
 
 describe("guides that an agent can read", () => {
@@ -67,9 +63,8 @@ describe("guides that an agent can read", () => {
     expect((await text("/en/connect/claude-code")).type).toContain("text/markdown");
     expect((await text("/en/connect")).type).toContain("text/markdown");
   });
-  it("says which are tested and which are not", async () => {
-    expect((await text("/es/conectar/claude-code.md")).body).toContain("Conectado por nosotros");
-    for (const c of all.filter((x) => !(x.id in tested) && x.support === "yes").slice(0, 3)) expect((await text(`/es/conectar/${c.id}.md`)).body).toContain("Sin probar aún");
+  it("claims nothing until somebody has really used the app", async () => {
+    for (const c of all.filter((x) => x.support === "yes").slice(0, 3)) expect((await text(`/es/conectar/${c.id}.md`)).body).toContain("Sin probar aún");
   });
   it("points somewhere useful when the app is not in the list", async () => {
     const { status, body } = await text("/es/conectar/no-existe.md");

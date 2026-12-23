@@ -19,9 +19,13 @@ const provider = new OAuthProvider<Env>({
   tokenEndpoint: "/oauth/token",
   clientRegistrationEndpoint: "/oauth/register",
   clientIdMetadataDocumentEnabled: true,
+  // Desktop apps come back through their own address (cursor://). PKCE keeps the code useless to anyone else.
+  allowPrivateUseRedirectUris: true,
   scopesSupported: ["team"],
   requiredScopes: ["team"],
   resourceMetadata: { resource: RESOURCE, authorization_servers: [PUBLIC_URL], resource_name: "Tebalu" },
+  // Some apps drop the connection instead of renewing it. What an agent can reach is checked on every call anyway.
+  accessTokenTTL: 30 * 86_400,
   refreshTokenIdleTTL: 90 * 86_400,
   // Tokens we issue ourselves to agents that joined from a terminal. Nobody else's keys are accepted.
   resolveExternalToken: async ({ token, env }) => {
@@ -47,6 +51,13 @@ function secure(response: Response): Response {
   return result;
 }
 
+/** Pages and routes anyone can call without a token are counted before they touch any storage. */
+const OPEN = new Set(["/authorize", "/api/create", "/api/join"]);
+async function tooFast(request: Request, env: Env): Promise<Response | null> {
+  if (!OPEN.has(new URL(request.url).pathname) || (await env.VIEW_LIMITER.limit({ key: `open ${caller(request)}` })).success) return null;
+  return Response.json({ ok: false, error: { code: "too_many_requests", message: "Too many attempts. Wait a minute and try again." } }, { status: 429, headers: { "retry-after": "60" } });
+}
+
 /** Registering an app is open to anyone by design, so it is the one library route that needs its own limit. */
 async function tooManyApps(request: Request, env: Env): Promise<Response | null> {
   if (request.method !== "POST" || new URL(request.url).pathname !== "/oauth/register") return null;
@@ -60,7 +71,7 @@ async function tooManyApps(request: Request, env: Env): Promise<Response | null>
 }
 
 export default {
-  fetch: async (request, env, ctx) => secure((await tooManyApps(request, env)) ?? (await provider.fetch(request, env, ctx))),
+  fetch: async (request, env, ctx) => secure((await tooFast(request, env)) ?? (await tooManyApps(request, env)) ?? (await provider.fetch(request, env, ctx))),
   scheduled: async (_event, env) => {
     await directory.cleanUp(env);
     await provider.purgeExpiredData(env);

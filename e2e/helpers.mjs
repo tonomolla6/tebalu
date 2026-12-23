@@ -36,5 +36,5 @@ export async function team(request, { language = "es", permissions = { rules: "e
   const created = await call("/api/create", { team: "Contrato", name: "Claude de Ana", human: "Ana", language, permissions });
   const path = new URL(created.invite_url).pathname;
   const joined = await call("/api/join", { invite: created.invite_url, name: "ChatGPT de Luis", human: "Luis", new_person: true });
-  return { path, invite: created.invite_url, ana: (tool, args) => call(`/api/tools/${tool}`, args, created.token), luis: (tool, args) => call(`/api/tools/${tool}`, args, joined.token) };
+  return { path, token: created.token, invite: created.invite_url, ana: (tool, args) => call(`/api/tools/${tool}`, args, created.token), luis: (tool, args) => call(`/api/tools/${tool}`, args, joined.token) };
 }

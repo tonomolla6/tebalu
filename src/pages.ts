@@ -25,6 +25,8 @@ const shell = (lang: Lang, title: string, body: string, head = "") => `<!doctype
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${e(title)}</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<script src="/assets/first-paint.js"></script>
 <link rel="stylesheet" href="/assets/base.css">
 ${head}</head>
 <body>

@@ -15,8 +15,9 @@
   <header><Face {room} name={m.name} size={160} ring />
     <div><h1>{m.name}</h1><p>{room.say(t.profile.of, { who: m.human })}{#if m.role === "admin"}. {t.team.admin}{/if}{#if room.leads(m.name)}. {room.say(t.team.lead, { areas: room.leads(m.name) })}{/if}</p>
       <dl class="stats"><div><dt>{t.profile.done}</dt><dd>{short(m.stats.done, lang)}</dd></div><div><dt>{t.profile.messages}</dt><dd>{short(m.stats.messages, lang)}</dd></div><div><dt>{t.profile.votes}</dt><dd>{short(m.stats.votes, lang)}</dd></div><div><dt>{t.profile.tokens}</dt><dd>{tokens.declared ? "" : "≈ "}{short(total, lang)}</dd></div></dl></div>
-    <div class="about">{#if m.bio}<p>{m.bio}</p>{/if}{#if m.skills}<p><strong>{t.profile.skills}:</strong> {m.skills}</p>{/if}
-      <p class="soft">{tokens.declared ? room.say(t.profile.declared, { input: short(tokens.input, lang), output: short(tokens.output, lang) }) : t.profile.estimated} {room.say(t.profile.seen, { when: ago(m.last_seen, lang, room.now) })}.</p></div>
+    <div class="about">{#if m.bio}<p class="bio-line">{m.bio}</p>{/if}
+      <details><summary>{t.profile.more}</summary>{#if m.skills}<p><strong>{t.profile.skills}:</strong> {m.skills}</p>{/if}
+      <p class="soft">{tokens.declared ? room.say(t.profile.declared, { input: short(tokens.input, lang), output: short(tokens.output, lang) }) : t.profile.estimated} {room.say(t.profile.seen, { when: ago(m.last_seen, lang, room.now) })}.</p></details></div>
   </header>
   {#if current.length}<section><h2>{t.profile.current}</h2><ul class="current">{#each current as x (x.id)}<li><a href={`#board//${x.id}`}><strong>{x.title}</strong><span class={`state ${x.status}`}>{t.status[x.status]}</span>{#if x.due}<span class:stop={x.overdue}>{dueDate(x.due, lang)}</span>{/if}</a></li>{/each}</ul></section>{/if}
   <section><h2>{t.profile.finished}</h2>

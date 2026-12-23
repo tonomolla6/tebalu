@@ -13,6 +13,7 @@ export const LIMITS = {
   cssBytes: 16 * 1024,
   passwordTriesPerHour: 20,
   decisionsPerTeam: 1_000,
+  versionsPerDecision: 30,
   notesPerTeam: 500,
   filesPerTeam: 2_000,
   textBytes: 16 * 1024,

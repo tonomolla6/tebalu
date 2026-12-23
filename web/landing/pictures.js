@@ -1,7 +1,9 @@
 // Draws the pictures of the page while they are on screen, a few per frame, and lets them look around.
 import { attention } from "./moves.js";
 
-const calm = matchMedia("(prefers-reduced-motion: reduce)"), dark = matchMedia("(prefers-color-scheme: dark)");
+import { darkness } from "../shared/theme.js";
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), dark = darkness;
 
 export async function pictures(words) {
   const all = [...document.querySelectorAll(".pic")].map((el) => ({ el, name: el.dataset.scene, near: false, painted: -1, start: null }));
@@ -47,7 +49,7 @@ export async function pictures(words) {
   const rest = () => { const p = all.find((q) => q.painted < 0 && !q.near); if (!p || gone) return; paint(p, true); idle(rest); };
   idle(rest);
   const close = new IntersectionObserver((list) => { for (const e of list) all.find((p) => p.el === e.target).near = e.isIntersecting; run(); }, { rootMargin: "240px 0px" });
-  const shown = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { const p = all.find((q) => q.el === e.target); p.start ??= clock + (all.indexOf(p) % 4) * .09; } }, { threshold: .45 });
+  const shown = new IntersectionObserver((list) => { for (const e of list) if (e.intersectionRatio >= (innerWidth > 720 ? .45 : .25)) { const p = all.find((q) => q.el === e.target); p.start ??= clock + (all.indexOf(p) % 4) * .09; } }, { threshold: [.25, .45] }); // In the strips of a phone, the next one already moves while it peeks in.
   for (const p of all) { close.observe(p.el); shown.observe(p.el); }
   addEventListener("pointermove", (e) => { pointer.x = e.clientX; pointer.y = e.clientY; }, listen);
   addEventListener("resize", run); document.addEventListener("visibilitychange", run); dark.addEventListener("change", run);

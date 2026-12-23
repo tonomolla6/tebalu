@@ -26,7 +26,7 @@
 <header class="top" class:quiet={data.boards.length}><h1>{t.views.board}</h1></header>
 {#if data.boards.length}
   <nav class="boards" aria-label={t.views.board}>{#each [["", t.board.main], ...data.boards.map((b) => [b.name, b.name])] as [name, label]}{@const [done, total] = progress(name)}<a href={link(name)} aria-current={(board?.name ?? "") === name ? "page" : undefined}>{label}<span class="num">{done}/{total}</span></a>{/each}</nav>
-  {#if board?.about}<p class="about">{board.about}</p>{/if}
+  {#if board?.about}<p class="purpose">{board.about}</p>{/if}
 {/if}
 {#if all.length}
   <div class="filters">

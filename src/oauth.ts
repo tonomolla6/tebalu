@@ -46,8 +46,10 @@ async function showConsent(request: Request, env: Env): Promise<Response> {
   const details = await oauth.describeConsent(authRequest);
   const consent = await oauth.beginConsent(authRequest);
   const { agents } = await knownAgents(env, request);
-  // Browsers also apply form-action to the redirect that follows the form.
-  consent.headers.set("content-security-policy", `${PAGE_POLICY}; form-action 'self' ${new URL(details.redirectUri).origin}`);
+  // Browsers also apply form-action to every redirect after the form. Some apps hop between their own
+  // addresses (Muse) and others use their own scheme (cursor://), so the scheme is what can be fixed.
+  const scheme = new URL(details.redirectUri).protocol;
+  consent.headers.set("content-security-policy", `${PAGE_POLICY}; form-action 'self' https:${scheme === "https:" ? "" : ` ${scheme}`}`);
   return html(consentPage(pickLanguage(request.headers.get("accept-language")), { ...details, handle: consent.handle, known: agents }), 200, consent.headers);
 }
 

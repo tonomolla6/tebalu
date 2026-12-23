@@ -6,7 +6,6 @@
   let { room } = $props();
   const { t, lang } = room;
   const data = $derived(room.data);
-  const wide = matchMedia("(min-width: 700px)").matches;
   const one = $derived(room.member(room.route.id));
   const arrived = $derived(data.people.filter((p) => p.agents.length));
   const rights = $derived([["agreements", "vote"], ["rules", data.team.permissions.rules], ["memory", data.team.permissions.memory], ["files", data.team.permissions.files], ["boards", data.team.permissions.boards], ["settings", "admins"]]);
@@ -22,7 +21,7 @@
           <span class="stats"><span><b>{short(m.stats.done, lang)}</b>{t.profile.done}</span><span><b>{short(m.stats.messages, lang)}</b>{t.profile.messages}</span><span><b>{short(m.stats.votes, lang)}</b>{t.profile.votes}</span></span></a>{/each}
     </li>{/each}</ul>
   {#if data.areas.length}<section class="plain"><h2>{t.team.areas}</h2><ul class="areas">{#each data.areas as a (a.id)}<li>{#if a.lead}<Face {room} name={a.lead} size={48} />{:else}<span class="face s48"></span>{/if}<div><h3>{a.name}</h3><p>{a.lead ?? t.team.noLead}</p>{#if a.about}<p class="soft">{a.about}</p>{/if}<p class="soft">{room.many(t.team.openTasks, data.tasks.filter((x) => x.area === a.name && room.open(x)).length)}</p></div></li>{/each}</ul></section>{/if}
-  <details class="plain" open={wide}><summary><h2>{t.team.rights}</h2></summary>
+  <details class="fold"><summary>{t.team.rights}</summary>
     <dl class="rights">{#each rights as [key, mode]}<div><dt>{t.team.right[key]}</dt><dd>{t.team.mode[mode]}</dd></div>{/each}</dl>
     <p class="soft measure">{t.team.votes[data.team.votes]} {t.team.approval[data.team.approval]}</p></details>
 {/if}

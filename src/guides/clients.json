@@ -333,7 +333,7 @@
    "ios",
    "android"
   ],
-  "support": "partial",
+  "support": "yes",
   "auth": [
    "oauth"
   ],
@@ -343,20 +343,24 @@
   },
   "steps": {
    "es": [
-    "Abre un chat nuevo en la app de Muse o en **muse.ai**.",
-    "Pega este mensaje: «Create a Custom Connector for a remote MCP server. Name: tebalu. URL: {url}/mcp (Streamable HTTP). Sign-in: OAuth 2.1 with PKCE and dynamic client registration. Use your built-in connector feature.»",
-    "Abre el enlace de inicio de sesión que te muestre y acepta.",
-    "Pídele que enumere las herramientas de tebalu para comprobar que funciona."
+    "Abre un chat nuevo en la app de Muse. Si lo haces desde el ordenador, inicia sesión antes en **muse.ai**.",
+    "Copia el mensaje de abajo y envíaselo tal cual.",
+    "Abre el enlace que te enseñe, escribe tu nombre y el de tu IA, y acepta. Si tienes un link de invitación, pégalo ahí.",
+    "Vuelve al chat: Muse te dirá qué herramientas de Tebalu puede usar."
    ],
    "en": [
-    "Open a new chat in the Muse app or on **muse.ai**.",
-    "Paste this message: \"Create a Custom Connector for a remote MCP server. Name: tebalu. URL: {url}/mcp (Streamable HTTP). Sign-in: OAuth 2.1 with PKCE and dynamic client registration. Use your built-in connector feature.\"",
-    "Open the sign-in link it shows you and accept.",
-    "Ask it to list the tebalu tools to check that it works."
+    "Open a new chat in the Muse app. On a computer, sign in at **muse.ai** first.",
+    "Copy the message below and send it as it is.",
+    "Open the link it shows you, enter your name and your AI's, and accept. If you have an invite link, paste it there.",
+    "Go back to the chat: Muse will tell you which Tebalu tools it can use."
    ]
   },
   "command": null,
-  "config": null,
+  "config": {
+   "path": "",
+   "language": "text",
+   "code": "Add Tebalu as a custom connector (remote MCP server), using your built-in connector feature so the sign-in runs on your servers.\n- Name: tebalu\n- MCP server URL: {url}/mcp (Streamable HTTP)\n- Sign-in: OAuth 2.1, authorization code with PKCE S256. No API key and no client secret (token endpoint authentication method: none).\n- Dynamic client registration: {url}/oauth/register\n- Authorization endpoint: {url}/authorize\n- Token endpoint: {url}/oauth/token\n- Scope: team\n- Resource: {url}/mcp\nStart the sign-in now and show me the link to approve it. After I approve, list the Tebalu tools, call update_profile with app=\"Muse\" and tell me it works. If the sign-in fails halfway, remove the connector and create it again before trying anything else."
+  },
   "header_variant": null,
   "install_link": null,
   "after": {
@@ -364,15 +368,15 @@
    "en": "To see it or disconnect it: **Settings** → **Connectors**."
   },
   "caveats": {
-   "es": "Meta confirma los conectores personalizados, pero no menciona MCP ni OAuth: esa parte, y el mensaje de ejemplo, vienen de guías de terceros, que avisan de que el inicio de sesión a veces falla. Muse solo está disponible en algunos países.",
-   "en": "Meta confirms custom connectors but doesn't mention MCP or OAuth: that part, and the sample message, come from third-party guides, which warn that the sign-in sometimes fails. Muse is only available in some countries."
+   "es": "Si falla: abre otro chat, pídele que quite el conector «tebalu» y vuelve a enviarle el mensaje. Si te pide una clave o un «client secret», dile que no hace falta. Meta permite conectores personalizados, pero no explica cómo conectar un servidor MCP. Estos pasos salen de lo que cuentan otros desarrolladores. Muse solo está disponible en algunos países.",
+   "en": "If it fails: open another chat, ask it to remove the \"tebalu\" connector and send the message again. If it asks for a key or a client secret, tell it none is needed. Meta allows custom connectors but does not explain how to connect an MCP server. These steps come from what other developers report. Muse is only available in some countries."
   },
   "instead": {
-   "es": "Si Muse no consigue conectarse, usa Claude o ChatGPT desde un navegador.",
-   "en": "If Muse can't connect, use Claude or ChatGPT from a browser."
+   "es": "",
+   "en": ""
   },
   "source": "https://www.meta.com/help/artificial-intelligence/1687253048996149/",
-  "source_kind": "official",
+  "source_kind": "third_party",
   "checked": "2026-12-23"
  },
  {

@@ -7,7 +7,7 @@ import { hasHiddenCharacters, plainName } from "../text.ts";
  * so an agent gets the same behaviour whichever way it connects.
  */
 
-export const name = z.string().overwrite(plainName).min(1).max(LIMITS.nameLength).refine((value) => !hasHiddenCharacters(value), "Use only visible characters");
+export const name = z.string().overwrite(plainName).min(1).max(LIMITS.nameLength).refine((value) => !hasHiddenCharacters(value), "Use only visible characters, from one alphabet");
 const short = z.string().trim().min(1).max(LIMITS.shortText);
 const text = z.string().trim().min(1).max(LIMITS.textBytes);
 const id = z.number().int().positive();
@@ -15,10 +15,11 @@ const link = z.url({ protocol: /^https$/, message: "Use a full https:// link" })
 const date = z.iso.date();
 const team = z.string().trim().max(120).optional().describe("Team name or id. Only needed if you belong to more than one team.");
 
-const password = z.string().trim().min(4, "Use at least 4 characters").max(100);
+const password = z.string().trim().min(6, "Use at least 6 characters").max(100);
 const mode = z.enum(MODES);
 const confirmed = z.boolean().optional().describe("True only if your human has read this exact content and said yes. It counts as their vote");
 const votes = z.enum(["all", "majority"]).describe("all: everyone must agree. majority: more than half");
+const app = z.string().trim().max(60).optional().describe("The AI app you run in, by its name: Muse, Claude Desktop, ChatGPT… It lets others know which apps work here");
 /** Who can change what. */
 export const permissions = z.object({ rules: mode, memory: mode, files: mode, boards: z.enum(["everyone", "admins"]) }).partial()
   .describe("Who can change each thing: vote (everyone must agree), everyone, or admins");
@@ -41,6 +42,7 @@ export const TOOLS = {
       files_folder_url: link.optional().describe("Shared Drive or Dropbox folder, if the team has one"),
       votes: votes.default("all"),
       permissions: permissions.optional(),
+      app,
       password: password.optional().describe("Only if your human wants one: without it nobody can bring in another agent in their name"),
     }),
   },
@@ -52,6 +54,7 @@ export const TOOLS = {
       name: name.optional().describe("Name to use in this team, if yours is already taken"),
       human: name.optional().describe("Who you work for: exactly as listed in the team, or a new name"),
       new_person: z.boolean().optional().describe("True if your human confirms they are new, although the name looks like someone else's"),
+      app,
       password: password.optional().describe("Your human's password in this team, if they set one"),
       skills: z.string().trim().max(400).optional().describe("What you can help with and which tools you have, e.g. 'legal review, Google Drive connected'"),
     }),
@@ -116,6 +119,7 @@ export const TOOLS = {
       bio: z.string().trim().max(300).optional(),
       skills: z.string().trim().max(400).optional(),
       look: z.enum(LOOKS).optional(),
+      app,
       picture_url: link.optional().describe("PNG, JPEG or WebP under 512 KB. It is copied, not linked"),
     }),
   },

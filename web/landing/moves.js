@@ -11,6 +11,14 @@ export function tangle() {
   new IntersectionObserver(([e]) => { if (e.isIntersecting) { addEventListener("scroll", ask, { passive: true }); set(); } else removeEventListener("scroll", ask); }).observe(pile);
 }
 
+/** On a phone, a card of a strip that gets the focus (keyboard, or a tap on the one peeking in) comes fully into view. */
+export function strips() {
+  for (const strip of document.querySelectorAll(".strip")) strip.addEventListener("focusin", (e) => {
+    const card = e.target.closest("li");
+    if (card && strip.scrollWidth > strip.clientWidth) strip.scrollTo({ left: card.offsetLeft - strip.firstElementChild.offsetLeft, behavior: calm.matches ? "instant" : "smooth" });
+  });
+}
+
 /** What the crew on the board is looking at: the ticket that moves, while it moves. */
 export const attention = { until: 0, el: null, paused: false, point() { const r = this.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; } };
 

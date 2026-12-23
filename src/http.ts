@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { testedApps } from "./apps.ts";
 import * as directory from "./directory.ts";
 import { LIMITS, ToolError, type Agent, type Env, type Result } from "./contract.ts";
-import { guideIndexMarkdown, guideMarkdown, guidesPath, words } from "./guides/index.ts";
+import { CLIENTS, guideIndexMarkdown, guideMarkdown, guidesPath, provenText, words } from "./guides/index.ts";
 import { joinGuide, startGuide } from "./kit/index.ts";
 import { authorize } from "./oauth.ts";
 import { messagePage, panelPage, startPage } from "./pages.ts";
@@ -13,9 +14,9 @@ export const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'se
 const PRIVATE = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow, noarchive", "referrer-policy": "no-referrer" };
 
 const STATUS: Record<string, number> = {
-  unauthorized: 401, owner_only: 403, author_only: 403, not_your_task: 403, not_a_voter: 403, invite_not_found: 404, team_not_found: 404, member_not_found: 404,
-  area_not_found: 404, message_not_found: 404, task_not_found: 404, decision_not_found: 404, note_not_found: 404, file_not_found: 404, unknown_tool: 404,
-  name_taken: 409, area_exists: 409, version_changed: 409, already_closed: 409, team_full: 409, limit_reached: 409, too_long: 413, request_too_large: 413,
+  unauthorized: 401, admin_only: 403, not_your_board: 403, not_your_password: 403, password_required: 403, wrong_password: 403, author_only: 403, not_your_task: 403, not_a_voter: 403, invite_not_found: 404, team_not_found: 404, member_not_found: 404,
+  area_not_found: 404, message_not_found: 404, task_not_found: 404, decision_not_found: 404, note_not_found: 404, file_not_found: 404, unknown_tool: 404, person_not_found: 404, board_not_found: 404,
+  name_taken: 409, area_exists: 409, board_exists: 409, already_voting: 409, last_admin: 409, version_changed: 409, already_closed: 409, team_full: 409, limit_reached: 409, too_long: 413, request_too_large: 413,
   too_many_requests: 429, wait_budget_used: 429,
 };
 
@@ -143,11 +144,31 @@ async function teamPages(request: Request, env: Env, url: URL, code: string, res
 const LANDING: Record<string, string> = { "/es": "/es.html", "/en": "/en.html", "/es/privacidad": "/es-privacy.html", "/en/privacy": "/en-privacy.html" };
 
 async function asset(request: Request, env: Env, path: string, headers: Record<string, string>): Promise<Response | null> {
-  const found = await env.ASSETS.fetch(new Request(new URL(path, request.url), { method: "GET", headers: request.headers }));
+  // Pages change with the database, so the browser must not be told that its old copy is still good.
+  const found = await env.ASSETS.fetch(new Request(new URL(path, request.url), { method: "GET", headers: path.endsWith(".html") ? {} : request.headers }));
   if (found.status === 404) return null;
   const response = new Response(found.body, found);
   for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
   return response;
+}
+
+/** The pages are built once; which apps have already worked is filled in from the database. */
+async function withTested(response: Response, lang: "es" | "en", env: Env): Promise<Response> {
+  const tested = await testedApps(env);
+  const seen = (element: Element, name: string) => (element.getAttribute(name) ?? "").split(" ").map((id) => tested[id]).find(Boolean);
+  const proven = CLIENTS.filter((c) => tested[c.id]);
+  response.headers.delete("etag");
+  return new HTMLRewriter()
+    .on("[data-tested]", { element(e) {
+      const app = seen(e, "data-tested");
+      if (!app) return;
+      e.removeAttribute("hidden");
+      if (e.hasAttribute("data-long")) e.setInnerContent(provenText(lang, app));
+    } })
+    .on("[data-untested]", { element(e) { if (seen(e, "data-untested")) e.setAttribute("hidden", ""); } })
+    .on("[data-proven]", { element(e) { if (proven.length) e.removeAttribute("hidden"); } })
+    .on("[data-proven] ul", { element(e) { for (const c of proven) e.append(`<li><a href="${guidesPath(lang)}/${c.id}">${c.name}</a></li>`, { html: true }); } })
+    .transform(response);
 }
 
 /** Install guides: a page for people, the same content as text for the agent that is helping them. */
@@ -157,9 +178,10 @@ async function guidePages(request: Request, env: Env, path: string): Promise<Res
   const index = path.replace(/\.md$/, "") === guidesPath(lang);
   if (wantsHtml(request) && !path.endsWith(".md")) {
     const found = await asset(request, env, index ? `/guides/${lang}.html` : `/guides/${lang}/${id}.html`, { "content-security-policy": PAGE_POLICY, "cache-control": "public, max-age=0, must-revalidate", vary: "accept" });
-    return found ?? page(messagePage(lang, "notFound"), 404);
+    return found ? withTested(found, lang, env) : page(messagePage(lang, "notFound"), 404);
   }
-  const body = index ? guideIndexMarkdown(lang, env.PUBLIC_URL) : guideMarkdown(id, lang, env.PUBLIC_URL);
+  const tested = await testedApps(env);
+  const body = index ? guideIndexMarkdown(lang, env.PUBLIC_URL, tested) : guideMarkdown(id, lang, env.PUBLIC_URL, tested);
   if (body) return markdown(body);
   return new Response(`${words[lang].missing} ${words[lang].all}: ${env.PUBLIC_URL}${guidesPath(lang)}.md\n`, { status: 404, headers: { "content-type": "text/markdown; charset=utf-8" } });
 }
@@ -171,10 +193,11 @@ export const site = {
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
     const lang = language(request, url);
     if (path === "/authorize") return authorize(request, env);
-    if (path.startsWith("/api/")) return api(request, env, path);
+    if (path.startsWith("/api/") && path !== "/api/tested") return api(request, env, path);
     const team = /^\/g\/([A-Za-z0-9]{22})(\/data|\/live|\/logo|\/brand\.css|\/picture\/\d{1,9}|\.md)?$/.exec(path);
     if (team) return teamPages(request, env, url, team[1], team[2] ?? "");
     if (/^\/(es\/conectar|en\/connect)(\/[a-z0-9-]+)?(\.md)?$/.test(path) && (request.method === "GET" || request.method === "HEAD")) return guidePages(request, env, path);
+    if (path === "/api/tested") return Response.json({ apps: await testedApps(env) }, { headers: { "cache-control": "public, max-age=60" } });
     if (path === "/healthz") return Response.json({ ok: true });
     if (path === "/start" || path === "/start.md") {
       const guide = startGuide(lang, env.PUBLIC_URL);
@@ -185,7 +208,7 @@ export const site = {
       const file = path === "/" ? `/${lang}.html` : LANDING[path];
       const headers = { "content-security-policy": PAGE_POLICY, "cache-control": "public, max-age=0, must-revalidate", ...(path === "/" ? { vary: "accept-language" } : {}) };
       const found = await asset(request, env, file ?? path, headers);
-      if (found) return found;
+      if (found) return file && !path.includes("priva") ? withTested(found, file.startsWith("/es") ? "es" : "en", env) : found;
     }
     return wantsHtml(request) ? page(messagePage(lang, "notFound"), 404) : new Response("Not found", { status: 404 });
   },

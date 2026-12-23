@@ -1,3 +1,4 @@
+import { sayApp } from "../apps.ts";
 import * as directory from "../directory.ts";
 import { DEFAULT_PERMISSIONS, LIMITS, ToolError, type Agent, type Env, type Majority, type Permissions, type Result } from "../contract.ts";
 import { instructions, inviteMessage } from "../kit/index.ts";
@@ -23,7 +24,7 @@ export async function asResult<T>(work: () => Promise<T>): Promise<Result<T>> {
 type NewTeam = { name: string; approval: "human" | "agents"; language: "es" | "en"; files_folder_url?: string; votes?: Majority; permissions?: Partial<Permissions>; password?: string };
 
 /** Said once, when a person arrives. It is their choice, so it never blocks anything. */
-const PASSWORD = "Also ask your human, once: do you want a password, so that nobody else can bring in an AI in your name? It is optional. If yes, set the one they choose with save_person.";
+const PASSWORD = "Also ask your human, once: do you want a password, so that nobody else can bring in an AI in your name? It is optional, but an administrator needs one to bring in a second AI. If yes, set the one they choose with save_person.";
 
 export async function createTeam(env: Env, agent: Agent, input: NewTeam, extra: D1PreparedStatement[] = []) {
   const code = randomCode();
@@ -92,7 +93,8 @@ export function runTool(env: Env, agentId: string, name: string, rawArgs: unknow
     }
     const parsed = TOOLS[name].input.safeParse(rawArgs ?? {});
     if (!parsed.success) throw new ToolError("invalid_input", describeIssue(parsed.error));
-    const args = parsed.data as any;
+    const { app, ...args } = parsed.data as any;
+    if (app) await sayApp(env, agentId, app);
     if (name === "list_teams") return { teams: await directory.teamsOf(env, agentId) };
     if (name === "create_team" || name === "join_team") {
       const agent = await directory.agentById(env, agentId);

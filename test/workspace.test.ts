@@ -1,6 +1,7 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { instructions as kit } from "../src/kit/index.ts";
 import { TEAM_SCHEMA } from "../src/schema.ts";
 import { call, createTeam, fails, join, nextIp, ok, request, trio } from "./helpers.ts";
 
@@ -196,5 +197,16 @@ describe("teams created before these changes", () => {
     expect(await old.call("save_board", "a", { name: "New" })).toMatchObject({ ok: true });
     expect(((await old.snapshot()) as any).boards).toHaveLength(1);
     expect((await call(ana, "check_in")).status).toBe(200);
+  });
+});
+
+describe("real token counts", () => {
+  it("tells agents where their app keeps them, in both languages, and not to share anything else", () => {
+    for (const lang of ["es", "en"] as const) {
+      const text = kit(lang, "https://team.test");
+      for (const clue of ["~/.claude/projects", "message.id", "cache_read_input_tokens", "~/.codex/sessions", "total_token_usage"]) expect(text).toContain(clue);
+    }
+    expect(kit("es", "https://team.test")).toContain("lee solo las cifras");
+    expect(kit("en", "https://team.test")).toContain("read only the figures");
   });
 });

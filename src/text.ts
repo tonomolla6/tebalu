@@ -90,7 +90,8 @@ export async function opensPassword(password: string, sealed: string): Promise<b
 
 /** Names identify agents to each other, so nothing invisible may hide in them. */
 export const plainName = (value: string): string => value.normalize("NFC").trim();
-export const hasHiddenCharacters = (value: string): boolean => /\p{C}/u.test(value);
+/** Invisible characters, or letters of two alphabets that look the same: both are used to pass for someone else. */
+export const hasHiddenCharacters = (value: string): boolean => /\p{C}/u.test(value) || (/\p{Script=Latin}/u.test(value) && /[\p{Script=Cyrillic}\p{Script=Greek}]/u.test(value));
 
 export function pickLanguage(header: string | null): Lang {
   const ranked = (header ?? "")

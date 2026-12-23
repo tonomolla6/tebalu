@@ -74,7 +74,7 @@ export const room = (color = c.SIGN) => node({ mesh: backdrop(-3.4, -2.9, 1.6), 
 export const paper = (w, h) => node({}, node({ mesh: sheet(w, h, 14), color: c.PAPER, tex: 1, gloss: .04 }));
 export const marker = (color = c.CORAL) => node({}, node({ mesh: box(.085, .5, .085, .08, 4), color: c.PAPER, p: [0, .55, 0] }), node({ mesh: box(.095, .17, .095, .06, 4), color, p: [0, 1.02, 0] }), node({ mesh: lathe([[0, -.02], [.03, 0], [.075, .14], [.08, .16]], 14), color }));
 
-// Things from the crew room, reused by the pictures further down the page.
+// Things from the first scene, reused by the pictures further down the page.
 const rod = box(.1, .8, .1, .09, 4), tooth = box(.17, .09, .085, .05, 3);
 export const key = (color = c.SIGN) => node({}, node({ mesh: torus(.44, .14, Math.PI * 2, 36, 14), color, p: [0, .95, 0], gloss: .35 }), node({ mesh: rod, color, p: [0, -.2, 0], gloss: .35 }), ...[-.86, -.52].map((y) => node({ mesh: tooth, color, p: [.22, y, 0], gloss: .35 })));
 export const line = (points, thick = .03, color = c.INK) => node({ mesh: limb, color, stick: points, thick, gloss: .1 });

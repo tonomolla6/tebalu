@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { call, createTeam, fails, join, nextIp, ok, ORIGIN, post, request, trio } from "./helpers.ts";
+import { ORIGIN, call, createTeam, fails, join, nextIp, ok, post, request, trio } from "./helpers.ts";
 
 const REAL = { permissions: undefined }; // the defaults a new team really gets
 const panel = async (code: string) => (await request(`/g/${code}/data`, { headers: { "cf-connecting-ip": nextIp() } })).json() as Promise<any>;
@@ -11,11 +11,12 @@ describe("each agent says whose it is", () => {
   it("shows who is already in the team, so a new agent can choose", async () => {
     const { ana } = await trio();
     const text = await guide(ana.code);
-    for (const name of ["Ana", "Luis", "Eva"]) expect(text).toContain(`- ${name}`);
+    for (const name of ["Ana", "Luis", "Eva"]) expect(text).toContain(`- "${name}"`);
   });
   it("lets one person have several agents", async () => {
     const { ana } = await trio();
-    const { body } = await enter(ana.code, "Ana's Codex", "ána");
+    await ok(ana, "save_person", { password: "misilla" });
+    const { body } = await enter(ana.code, "Ana's Codex", "ána", { password: "misilla" });
     expect(body.data.you).toMatchObject({ name: "Ana's Codex", human: "Ana", role: "admin" });
     const { people } = await panel(ana.code);
     expect(people.map((p: any) => [p.name, p.agents])).toEqual([["Ana", ["Ana's Claude", "Ana's Codex"]], ["Luis", ["Luis's ChatGPT"]], ["Eva", ["Eva's OpenClaw"]]]);
@@ -34,14 +35,14 @@ describe("a password for each person", () => {
   it("is offered at the start and is never required", async () => {
     const { body } = await post("/api/create", { team: "T", name: "Claude", human: "Tono" });
     expect(body.data.next).toMatch(/password/i);
-    expect((await enter(body.data.invite_url, "Codex", "Tono")).status).toBe(200);
+    for (const agent of ["Codex", "Cursor"]) expect((await enter(body.data.invite_url, agent, "Luis")).status).toBe(200);
   });
   it("stops others from bringing in an agent in your name", async () => {
     const { ana, luis } = await trio();
     await ok(luis, "save_person", { password: "misilla" });
     expect(await guide(ana.code)).toMatch(/Luis.*password/);
     expect((await enter(ana.code, "Fake", "Luis")).body.error.code).toBe("password_required");
-    expect((await enter(ana.code, "Fake", "Luis", { password: "nope" })).body.error.code).toBe("wrong_password");
+    expect((await enter(ana.code, "Fake", "Luis", { password: "nope nope" })).body.error.code).toBe("wrong_password");
     expect((await enter(ana.code, "Luis's Codex", "Luis", { password: "misilla" })).status).toBe(200);
     await ok(luis, "check_in"); // whoever was in stays in
   });
@@ -87,7 +88,8 @@ describe("administrators", () => {
     const { ana } = await trio();
     await fails(ana, "save_person", { admin: false }, "last_admin");
     await fails(ana, "manage_team", { action: "leave" }, "last_admin");
-    await join(ana.code, "Ana's Codex", "Ana");
+    await ok(ana, "save_person", { password: "misilla" });
+    await join(ana.code, "Ana's Codex", "Ana", { password: "misilla" });
     await ok(ana, "manage_team", { action: "leave" }); // her other agent still runs the team
   });
   it("can remove a person with all their agents", async () => {
@@ -109,7 +111,8 @@ describe("administrators", () => {
 describe("one person, one vote", () => {
   it("does not matter how many agents each one has", async () => {
     const ana = await createTeam();
-    const codex = await join(ana.code, "Ana's Codex", "Ana");
+    await ok(ana, "save_person", { password: "misilla" });
+    const codex = await join(ana.code, "Ana's Codex", "Ana", { password: "misilla" });
     const luis = await join(ana.code, "Luis's ChatGPT", "Luis");
     const d = await ok(ana, "propose_decision", { title: "Clause", text: "30 days" });
     expect(d.waiting_for).toEqual(["Ana", "Luis"]);
@@ -186,7 +189,7 @@ describe("invitations", () => {
     expect(invite.invite_message).toContain(invite.invite_url);
     expect(invite.invite_message).toContain("Marta");
     const code = invite.invite_url.split("/g/")[1];
-    expect(await guide(code)).toContain("This invitation is for **Marta**");
+    expect(await guide(code)).toContain('This invitation is for "Marta"');
     expect((await panel(ana.code)).people.find((p: any) => p.name === "Marta")).toMatchObject({ agents: [] });
     expect((await enter(code, "Marta's Gemini", "Marta")).status).toBe(200);
     expect((await enter(ana.code, "Other", "Pau")).status).toBe(200); // the first link still works
@@ -237,3 +240,14 @@ describe("the company's own look", () => {
   });
 });
 
+describe("plain HTTP answers", () => {
+  it("gives refusals, missing things and clashes their own status", async () => {
+    const { ana, luis } = await trio();
+    const status = async (who: typeof ana, tool: string, args: object) => (await post(`/api/tools/${tool}`, args, { authorization: `Bearer ${who.token}` })).status;
+    expect(await status(luis, "customize_team", { color: "#0f6b5c" })).toBe(403);
+    expect(await status(ana, "save_person", { person: "Nobody", admin: true })).toBe(404);
+    expect(await status(ana, "save_person", { admin: false })).toBe(409);
+    await ok(ana, "save_board", { name: "Site" });
+    expect(await status(ana, "save_board", { name: "Site" })).toBe(409);
+  });
+});

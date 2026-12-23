@@ -95,4 +95,10 @@ CREATE TABLE usage (
 );
 CREATE TABLE invites (code TEXT PRIMARY KEY, person TEXT, created_by TEXT NOT NULL, at INTEGER NOT NULL);
 `,
+  // 3: the panel counts messages, so counting must not read whole texts.
+  `
+CREATE INDEX messages_sender ON messages (sender);
+CREATE INDEX messages_day ON messages (created_at);
+CREATE INDEX tasks_assignee ON tasks (assignee, status);
+`,
 ];
