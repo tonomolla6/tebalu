@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import clients from "../src/guides/clients.json";
+import { nameOf } from "../src/guides/index.ts";
 import { request } from "./helpers.ts";
 
 const text = async (path: string, accept = "*/*") => {
@@ -60,7 +61,7 @@ describe("guides that an agent can read", () => {
       for (const base of ["/es/conectar", "/en/connect"]) {
         const { status, body } = await text(`${base}/${c.id}.md`);
         expect(status, c.id).toBe(200);
-        expect(body, c.id).toContain(c.name);
+        expect(body, c.id).toContain(nameOf(c, base.startsWith("/es") ? "es" : "en"));
         expect(body, c.id).not.toMatch(/\{url\}|\{token\}|undefined|\[object/);
       }
     }

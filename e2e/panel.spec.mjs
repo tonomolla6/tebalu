@@ -83,16 +83,90 @@ for (const [size, viewport] of Object.entries(SIZES)) {
   });
 }
 
-test("the panel can only be watched: no forms and nothing is ever sent", async ({ page, request }) => {
+test("looking around never sends anything: only a confirmed vote does", async ({ page, request }) => {
   const t = await busyTeam(request);
   const sent = [];
   page.on("request", (r) => r.method() !== "GET" && sent.push(`${r.method()} ${r.url()}`));
   for (const view of VIEWS) {
     await visit(page, t.path, view);
     await expect(page.locator("form, input, textarea, select, [contenteditable]")).toHaveCount(0);
-    for (const button of await page.locator("main button:visible").all()) await button.click();
+    for (const button of await page.locator("main button:visible").all()) {
+      await button.click();
+      if (await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
+    }
   }
   expect(sent).toEqual([]);
+});
+
+for (const size of ["phone", "desktop"]) {
+  test(`a person votes on a ${size}, with their password only once`, async ({ page, request }) => {
+    await page.setViewportSize(SIZES[size]);
+    const errors = watchErrors(page).filter((e) => !/403/.test(e));
+    const t = await busyTeam(request);
+    await t.luis("save_person", { password: "piedra playa" });
+    const second = await t.ana("propose_decision", { title: "Cláusula 9", text: "Sin exclusividad." });
+    await visit(page, t.path, "votes");
+    await page.locator(`#vote-${t.open}`).getByRole("button", { name: "De acuerdo" }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toContainText("¿Quién vota?");
+    await expectAccessible(page);
+    await expect(sheet.getByLabel("Tu contraseña")).toHaveCount(0);
+    await sheet.getByText("Luis", { exact: true }).click();
+    await sheet.getByLabel("Tu contraseña").fill("otra");
+    await sheet.getByRole("button", { name: "Votar que sí" }).click();
+    await expect(sheet.getByRole("alert")).toContainText("no es correcta");
+    await sheet.getByLabel("Tu contraseña").fill("piedra playa");
+    await sheet.getByRole("button", { name: "Votar que sí" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator(`#vote-${t.open}`)).toContainText("Has votado que sí");
+    await expect(page.locator(`#vote-${t.open} .voters .approve`)).toContainText("Luis");
+    await page.locator(`#vote-${second.id}`).getByRole("button", { name: "Pido un cambio" }).click();
+    await expect(sheet.getByRole("radio", { name: "Luis" })).toBeChecked();
+    await expect(sheet.getByLabel("Tu contraseña")).toHaveCount(0);
+    await sheet.getByLabel("¿Qué cambiarías?").fill("Mejor un año.");
+    await sheet.getByRole("button", { name: "Enviar" }).click();
+    await expect(page.locator(`#vote-${second.id} .say`)).toContainText("Mejor un año.");
+    // The last vote closes it, and the person sees it where they were.
+    await t.ana("respond_decision", { id: t.open, version: 2, vote: "object", comment: "Espera." });
+    const third = await t.ana("propose_decision", { title: "Cláusula 10", text: "Sin permanencia." });
+    await t.ana("respond_decision", { id: third.id, version: 1, vote: "approve", human_confirmed: true });
+    await page.locator(`#vote-${third.id}`).getByRole("button", { name: "De acuerdo" }).click();
+    await sheet.getByRole("button", { name: "Votar que sí" }).click();
+    await expect(page.locator(`#vote-${third.id}`)).toContainText("queda cerrado");
+    expect(errors).toEqual([]);
+  });
+}
+
+test("a phone shows the whole board by state, and changes board from one button", async ({ page, request }) => {
+  await page.setViewportSize(SIZES.phone);
+  const t = await busyTeam(request);
+  for (let i = 1; i <= 8; i++) await t.ana("save_task", { title: `Recado ${i}` });
+  await visit(page, t.path, "board");
+  await expect(page.locator(".boards")).toBeHidden();
+  for (const title of ["Pedir el aval", "Datos fiscales", "Leer el borrador", "Recado 1"]) await expect(page.locator(".card", { hasText: title })).toBeVisible();
+  await expect(page.locator(".column.todo .card:visible")).toHaveCount(5);
+  await page.getByRole("button", { name: "Ver 3 más" }).click();
+  await expect(page.locator(".column.todo .card:visible")).toHaveCount(8);
+  await page.locator(".switch").getByRole("button", { name: /Hecho/ }).click();
+  await expect(page.locator(".card:visible")).toHaveCount(1);
+  await page.locator(".switch").getByRole("button", { name: /Hecho/ }).click();
+  await expect(page.locator(".column:visible")).toHaveCount(3);
+  await page.getByRole("button", { name: /^General/ }).click();
+  await expectAccessible(page);
+  await page.getByRole("dialog").getByRole("link", { name: /Web nueva/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".card:visible")).toContainText("Portada");
+  await expectNoSidewaysScroll(page);
+});
+
+test("many pending votes do not bury the rest of today", async ({ page, request }) => {
+  await page.setViewportSize(SIZES.phone);
+  const t = await team(request);
+  for (let i = 1; i <= 9; i++) await t.ana("propose_decision", { title: `Punto ${i}`, text: "Un texto." });
+  await visit(page, t.path, "today");
+  await expect(page.locator(".needs li:visible")).toHaveCount(4);
+  await page.getByRole("button", { name: "Ver los 9" }).click();
+  await expect(page.locator(".needs li:visible")).toHaveCount(9);
 });
 
 test("the invite button copies a message ready for any AI", async ({ page, request, context }) => {
@@ -238,7 +312,7 @@ test("a phone says in words who has to act and who runs the team", async ({ page
   await visit(page, t.path, "team");
   await expect(page.locator(".badges").getByText("Administra").first()).toBeVisible();
   await visit(page, t.path, "board");
-  for (const button of await page.locator(".switch button").all()) expect(await button.evaluate((b) => b.scrollHeight)).toBeLessThanOrEqual(46); // one line each
+  for (const button of await page.locator(".switch button").all()) expect(await button.evaluate((b) => b.scrollHeight)).toBeLessThanOrEqual(62); // the number and one line
 });
 
 test("an open conversation fills its place", async ({ page, request }) => {

@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { createTeam, ok, request, trio } from "./helpers.ts";
 
-describe("read-only panel", () => {
+describe("panel", () => {
   it("shows the whole team in one read", async () => {
     const { ana, luis } = await trio();
     await ok(ana, "send_message", { to: ["Luis's ChatGPT"], subject: "Clause 4", body: "Is 30 days fine?", kind: "question" });

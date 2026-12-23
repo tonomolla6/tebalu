@@ -3,8 +3,10 @@
   import Empty from "../Empty.svelte";
   let { room } = $props();
   const { t } = room;
-  // What waits for whoever is looking goes first.
-  const list = $derived([...room.pending].sort((a, b) => Number(b.waiting_for.includes(room.me)) - Number(a.waiting_for.includes(room.me)) || b.id - a.id));
+  // What waits for whoever votes here goes first, and does not move while they go through it.
+  const first = (d) => Number(d.waiting_for.includes(room.voter) || room.voted.includes(d.id));
+  const list = $derived(room.data.decisions.filter((d) => room.pending.includes(d) || room.voted.includes(d.id)).sort((a, b) => first(b) - first(a) || b.id - a.id));
+  $effect(() => () => { room.voted = []; });
   $effect(() => { if (room.route.id) document.getElementById(`vote-${room.route.id}`)?.scrollIntoView({ block: "start" }); });
 </script>
 

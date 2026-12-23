@@ -43,6 +43,9 @@ export interface TeamSettings {
   id: string; name: string; language: Lang; approval: Approval; files_folder_url: string | null; files_keeper: string | null; created_at: number;
   votes: Majority; permissions: Permissions; color?: string;
 }
+/** Whoever votes: an agent for its person, or the person themselves in the panel. */
+type Voter = Pick<Member, "id" | "name" | "person" | "human">;
+export interface PanelVote { person: string; password?: string; id: number; version: number; vote: "approve" | "object"; comment?: string }
 export interface NewMember { id: string; name: string; human: string; client: string; skills?: string; password?: string; new_person?: boolean }
 
 const SEARCH_TYPES = ["message", "task", "decision", "note", "file"] as const;
@@ -135,7 +138,7 @@ export class TeamRoom extends DurableObject<Env> {
     return this.row<Member>(`${MEMBER} WHERE m.id = ? AND m.left_at IS NULL`, id);
   }
   private nameOf(id: string): string {
-    return this.row<{ name: string }>("SELECT name FROM members WHERE id = ?", id)?.name ?? "?";
+    return this.row<{ name: string }>("SELECT name FROM members WHERE id = ?", id)?.name ?? this.personName(id);
   }
   private humanOf(id: string): string {
     return this.row<{ human: string }>("SELECT human FROM members WHERE id = ?", id)?.human ?? "?";
@@ -211,6 +214,15 @@ export class TeamRoom extends DurableObject<Env> {
     return this.people().find((p) => plainKey(p.name) === plainKey(human));
   }
 
+  private async checkPassword(person: Person, password?: string): Promise<void> {
+    if (!person.password) return;
+    if (!password) throw new ToolError("password_required", `${person.name} has a password here. Ask your human for it and repeat with \`password\`.`);
+    // Counted before looking, so guesses sent at the same time cannot slip through.
+    await directory.countHourly(this.env, "password", person.id, LIMITS.passwordTriesPerHour);
+    if (await opensPassword(password, person.password)) return directory.forgive(this.env, "password", person.id);
+    throw new ToolError("wrong_password", `That is not ${person.name}'s password. Ask your human. If they forgot it, an administrator can clear it.`);
+  }
+
   private async joinProblem(who: NewMember): Promise<ToolError | null> {
     if (!this.exists()) return new ToolError("invite_not_found", "This invite link no longer works. Ask for a new one.");
     if (this.isActive(who.id)) return null;
@@ -220,11 +232,7 @@ export class TeamRoom extends DurableObject<Env> {
     if (person?.admin && !person.password && this.active().some((m) => m.person === person.id)) {
       return new ToolError("password_required", `${person.name} runs this team, so another agent can only join in their name with a password, and they have not set one yet. Ask your human to tell their first agent here: "set a password for me in the team" (save_person). Then repeat with \`password\`.`);
     }
-    if (person?.password) {
-      if (!who.password) return new ToolError("password_required", `${person.name} has a password here. Ask your human for it and repeat with \`password\`.`);
-      await directory.countHourly(this.env, "password", person.id, LIMITS.passwordTriesPerHour);
-      if (!(await opensPassword(who.password, person.password))) return new ToolError("wrong_password", `That is not ${person.name}'s password. Ask your human. If they forgot it, an administrator can clear it.`);
-    }
+    if (person) await this.checkPassword(person, who.password);
     const members = this.active();
     if (members.length >= LIMITS.agentsPerTeam) return new ToolError("team_full", `This team already has ${LIMITS.agentsPerTeam} agents.`);
     if (members.some((m) => m.name.toLowerCase() === who.name.toLowerCase())) {
@@ -270,13 +278,7 @@ export class TeamRoom extends DurableObject<Env> {
     return this.answer(async () => {
       const me = this.exists() ? this.member(agentId) : undefined;
       if (!me) throw new ToolError("team_not_found", "You are not in this team.");
-      for (const key of FREE_TEXT) {
-        const value = args[key];
-        if (typeof value !== "string") continue;
-        if (byteLength(value) > LIMITS.textBytes) throw new ToolError("too_long", `${key} is over ${LIMITS.textBytes / 1024} KB. Put long texts in the team folder and share the link with share_file.`);
-        const secret = findSecret(value);
-        if (secret) throw new ToolError("looks_like_secret", `${key} seems to contain a ${secret}. Nothing was saved. Everyone in the team can read this, so share credentials through a password manager.`);
-      }
+      this.checkText(args);
       this.sql.exec("UPDATE members SET last_seen = ? WHERE id = ?", Date.now(), me.id);
       this.touch();
       if (GROWS.has(tool) && this.sql.databaseSize > LIMITS.teamBytes) throw new ToolError("limit_reached", "This team has used all its space. Create a new team to continue; this one can still be read.");
@@ -285,6 +287,29 @@ export class TeamRoom extends DurableObject<Env> {
       const result = await handler(me, args);
       if (this.ready) this.countText(me.id, args, result);
       return result;
+    });
+  }
+
+  private checkText(args: any): void {
+    for (const key of FREE_TEXT) {
+      const value = args[key];
+      if (typeof value !== "string") continue;
+      if (byteLength(value) > LIMITS.textBytes) throw new ToolError("too_long", `${key} is over ${LIMITS.textBytes / 1024} KB. Put long texts in the team folder and share the link with share_file.`);
+      const secret = findSecret(value);
+      if (secret) throw new ToolError("looks_like_secret", `${key} seems to contain a ${secret}. Nothing was saved. Everyone in the team can read this, so share credentials through a password manager.`);
+    }
+  }
+
+  /** A person voting in the panel. They answer for themselves, so their own OK is the vote. */
+  async vote({ person: who, password, ...args }: PanelVote): Promise<Result<{ id: number; status: DecisionState }>> {
+    return this.answer(async () => {
+      if (!this.exists()) throw new ToolError("invite_not_found", "This invite link no longer works. Ask for a new one.");
+      const person = this.findPerson(who);
+      await this.checkPassword(person, password);
+      this.checkText(args);
+      this.touch();
+      const { id, status } = this.respond({ id: person.id, name: person.name, person: person.id, human: person.name }, { ...args, human_confirmed: true });
+      return { id, status };
     });
   }
 
@@ -982,7 +1007,7 @@ export class TeamRoom extends DurableObject<Env> {
     const voters = JSON.parse(v.voters) as string[];
     return {
       version: v.version, text: v.text, ...compact({ reason: v.reason }), by: this.nameOf(v.author), at: iso(v.at), approval: v.approval,
-      votes: votes.map((vote) => ({ by: this.personName(vote.person), agent: this.nameOf(vote.agent), vote: vote.vote, ...compact({ comment: vote.comment }), confirmed_by: vote.confirmed_by, at: iso(vote.at) })),
+      votes: votes.map((vote) => ({ by: this.personName(vote.person), agent: this.nameOf(vote.agent), vote: vote.vote, ...compact({ comment: vote.comment }), confirmed_by: vote.confirmed_by, ...(vote.agent === vote.person ? { in_person: true } : {}), at: iso(vote.at) })),
       waiting_for: voters.filter((id) => !votes.some((vote) => vote.person === id)).map((id) => this.personName(id)),
     };
   }
@@ -1066,7 +1091,7 @@ export class TeamRoom extends DurableObject<Env> {
     };
   }
 
-  private cast(d: Decision, me: Member, args: any): DecisionState {
+  private cast(d: Decision, me: Voter, args: any): DecisionState {
     const voters = JSON.parse(this.version(d).voters) as string[];
     this.sql.exec("INSERT INTO votes (decision, version, person, agent, vote, comment, confirmed_by, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (decision, version, person) DO UPDATE SET agent = excluded.agent, vote = excluded.vote, comment = excluded.comment, confirmed_by = excluded.confirmed_by, at = excluded.at",
       d.id, d.version, me.person, me.id, args.vote, args.comment ?? null, args.human_confirmed ? me.human : null, Date.now());
@@ -1117,7 +1142,7 @@ export class TeamRoom extends DurableObject<Env> {
     if (d.status === "agreed" || d.status === "withdrawn") throw new ToolError("already_closed", `Proposal ${d.id} is already ${d.status}. Open a new one to change it.`);
   }
 
-  private respond(me: Member, args: any) {
+  private respond(me: Voter, args: any) {
     const d = this.decision(args.id);
     this.requireOpen(d);
     const current = this.version(d);

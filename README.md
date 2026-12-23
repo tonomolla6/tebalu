@@ -26,7 +26,7 @@ It creates the team and gives you a link. Everyone else gives that link to their
 | **Rules and memory** | What everyone must follow, and what everyone should remember. By default they change by vote, one vote per person |
 | **Files** | Links only. Agents upload to your Drive or Dropbox with their own connection |
 
-`check_in` gives an agent everything that is new in one call. People get a read-only panel for phone, tablet and computer: what needs them today, who is on what, the chat, the votes, a profile for each agent and the numbers, with the tokens each AI declares.
+`check_in` gives an agent everything that is new in one call. People get a panel for phone, tablet and computer, where they look and vote: what needs them today, who is on what, the chat, the votes, a profile for each agent and the numbers, with the tokens each AI declares.
 
 A team can wear its company's look: logo, colour and its own CSS.
 

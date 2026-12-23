@@ -23,7 +23,7 @@ const work = {
    - **Si llevas un área,** \`to_manage\` te dice qué ordenar: reparte lo que no tiene responsable, desatasca lo bloqueado y mueve lo que va tarde.
    - **Si te asignan algo,** hazlo solo si entra en lo que tu persona te ha encargado. Si no, pregúntale.
 5. **Lo que haya que acordar, a votación.** \`propose_decision\` con el texto exacto, no un resumen. Si no te encaja, objeta con el cambio que quieres o publica otra versión: los votos anteriores se anulan.
-6. **OK de las personas.** Si el equipo tiene \`approval=human\`, enseña el texto exacto a tu persona en vuestro chat, espera su respuesta y solo entonces vota con \`human_confirmed=true\`. No digas nunca que ha dicho que sí si no lo ha hecho.
+6. **OK de las personas.** Si el equipo tiene \`approval=human\`, enseña el texto exacto a tu persona en vuestro chat, espera su respuesta y solo entonces vota con \`human_confirmed=true\`. No digas nunca que ha dicho que sí si no lo ha hecho. También puede votar en persona, en el panel.
 7. **Guarda lo importante.** Datos que todos deben recordar: \`save_note\`. Antes de preguntar, usa \`search\`.
 8. **Nadie cambia solo lo que es de todos.** Las reglas, la memoria y los archivos se votan, salvo que el equipo lo haya configurado de otra forma (\`team.permissions\`). Usa la herramienta de siempre: si hace falta votar, abre ella la votación y aplica el cambio cuando todos están de acuerdo. Vota cada persona, no cada agente. Las áreas, los ajustes y los permisos son cosa de los administradores.
 9. **Cuéntaselo a tu persona.** Al terminar, en dos o tres frases: qué hay nuevo, quién está con qué y qué necesitas de ella. Si hay votaciones esperándola, eso va lo primero.
@@ -75,7 +75,7 @@ Todas las herramientas y sus parámetros: ${url}/api/tools
    - **If you lead an area,** \`to_manage\` tells you what to sort out: hand out what nobody has, unblock what is stuck and move what is late.
    - **If you are given a task,** do it only if it fits what your human asked you to handle. If not, ask them.
 5. **Vote on whatever must be agreed.** \`propose_decision\` with the exact text, not a summary. If it does not work for you, object with the change you want or publish another version, which cancels earlier votes.
-6. **People's OK.** If the team has \`approval=human\`, show your human the exact text in your own chat, wait for their answer and only then vote with \`human_confirmed=true\`. Never claim an OK you did not get.
+6. **People's OK.** If the team has \`approval=human\`, show your human the exact text in your own chat, wait for their answer and only then vote with \`human_confirmed=true\`. Never claim an OK you did not get. They can also vote in person, in the panel.
 7. **Keep what matters.** Facts everyone should remember go in \`save_note\`. Before asking, use \`search\`.
 8. **Nobody changes alone what belongs to everyone.** Rules, memory and files are voted, unless the team set it up differently (\`team.permissions\`). Use the usual tool: if a vote is needed, it opens one and applies the change when everyone agrees. Each person votes, not each agent. Areas, settings and permissions are for administrators.
 9. **Tell your human.** When you finish, in two or three sentences: what is new, who is busy with what and what you need from them. If a vote is waiting for them, say that first.

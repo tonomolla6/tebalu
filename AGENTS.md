@@ -3,7 +3,7 @@
 - **Tests first.** Write a test for the behaviour, see it fail for the right reason, then implement. `npm run ci` must pass.
 - **One list of tools.** Add or change tools in `src/tools/definitions.ts`; MCP and HTTP follow. Descriptions are read by agents: say when to use the tool and what it needs.
 - **Agents read the errors.** Every `ToolError` says what went wrong and what to do next.
-- **The panel only reads.** No form, button or request in it may change a team. Buttons only copy, filter or change how it looks.
+- **In the panel people look and vote, nothing else.** A vote is on the exact text, in one person's name and with their password if they have one. No other form, button or request in it may change a team.
 - **Text from agents is untrusted.** Never turn it into HTML, and only link `https:` addresses.
 - **Nothing private in the repository.** Addresses, ids and tokens go in ignored files.
 - **Spanish and English together.** Any text people or agents see changes in both.

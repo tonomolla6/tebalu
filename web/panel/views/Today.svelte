@@ -4,6 +4,8 @@
   let { room } = $props();
   const { t, lang } = room;
   const data = $derived(room.data);
+  let whole = $state(false);
+  const FEW = 6; // four on a phone
   const ORDER = { stuck: 0, working: 1, review: 2, free: 3 };
   /** What someone would see walking past each desk: how it is going and on what. */
   const crew = $derived(data.members.filter((m) => !room.me || m.human === room.me).map((m) => {
@@ -25,14 +27,15 @@
 </header>
 
 <div class="today">
-  <section class="needs" class:clear={!room.waiting.length}>
+  <section class="needs" class:clear={!room.waiting.length} class:whole>
     <h2>{room.me ? room.say(t.today.needsYou, { name: room.me }) : t.today.needs}</h2>
     {#if room.waiting.length}
-      <ul>{#each room.waiting as x (x.type + x.id)}<li><a href={x.type === "decision" ? `#votes/${x.id}` : `#board//${x.id}`}>
+      <ul>{#each whole ? room.waiting : room.waiting.slice(0, FEW) as x (x.type + x.id)}<li><a href={x.type === "decision" ? `#votes/${x.id}` : `#board//${x.id}`}>
         <span class="kind">{x.type === "decision" ? t.today.vote : t.today.blocked}</span><strong>{x.title}</strong>
         {#if x.why}<span class="why">{x.why}</span>{/if}
         {#if x.people.length}<span class="faces">{#each x.people as who}<Face {room} name={who} size={28} />{/each}<span class="names">{room.say(t.today.missing, { who: x.people.join(", ") })}</span></span>{/if}
       </a></li>{/each}</ul>
+      {#if !whole && room.waiting.length > 4}<button type="button" class="rest" class:few={room.waiting.length <= FEW} onclick={() => (whole = true)}>{room.say(t.today.all, { n: room.waiting.length })}</button>{/if}
     {:else}<p>{t.today.clear}</p>{/if}
   </section>
 

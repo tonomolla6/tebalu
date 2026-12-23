@@ -18,13 +18,12 @@
   const here = $derived(opened ? (opened.board ?? "") : names.includes(wanted) && room.route.id ? wanted : (names.find(has) ?? names[0]));
   const board = $derived(data.boards.find((b) => b.name === here) ?? null);
   const all = $derived(data.tasks.filter((x) => (x.board ?? "") === here));
-  let area = $state("*"), person = $state("*"), chosen = $state("");
+  let area = $state("*"), person = $state("*"), chosen = $state(""), choosing = $state(false), whole = $state({});
   const shown = $derived(all.filter((x) => (area === "*" || (x.area ?? "") === area) && (person === "*" || (x.assignee ?? "") === person)));
-  // A phone shows one column: the one under way or, if it is empty, the first with something in it.
-  const filled = (key) => shown.some((x) => COLUMNS[key].includes(x.status));
-  const column = $derived(chosen || (filled("doing") ? "doing" : Object.keys(COLUMNS).find(filled) ?? "doing"));
+  // A phone shows every state one after another, a few tasks of each. Pressing a state leaves only that one.
+  const FEW = 5;
   const areas = $derived([...new Set(all.map((x) => x.area).filter(Boolean))]);
-  const people = $derived([...new Set(all.map((x) => x.assignee ?? ""))]);
+  const people = $derived([...new Set(all.map((x) => x.assignee ?? ""))].sort((a, b) => Number(!a) - Number(!b)));
   const link = (name) => `#board/${encodeURIComponent(name)}`;
   const said = (task) => task.history.filter((h) => h.comment).length;
   const progress = (name) => { const list = data.tasks.filter((x) => (x.board ?? "") === name && x.status !== "cancelled"); return [list.filter((x) => x.status === "done").length, list.length]; };
@@ -32,6 +31,8 @@
 
 <header class="top" class:quiet={data.boards.length}><h1>{t.views.board}</h1></header>
 {#if data.boards.length}
+  {@const [done, total] = progress(here)}
+  <button type="button" class="picker" aria-haspopup="dialog" onclick={() => (choosing = true)}><strong>{here || t.board.main}</strong><span class="num">{done}/{total}</span><Icon name="low" /></button>
   <nav class="boards" aria-label={t.views.board}>{#each names.map((n) => [n, n || t.board.main]) as [name, label] (name)}{@const [done, total] = progress(name)}<a href={link(name)} aria-current={here === name ? "page" : undefined}>{label}<span class="num">{done}/{total}</span></a>{/each}</nav>
   {#if board?.about}<p class="purpose">{board.about}</p>{/if}
 {/if}
@@ -43,11 +44,11 @@
     </div>
     {#if areas.length > 1}<div class="pick areas-pick" role="group" aria-label={t.task.area}>{#each [["*", t.board.allAreas], ...areas.map((a) => [a, a])] as [key, label]}<button type="button" aria-pressed={area === key} onclick={() => (area = key)}>{label}</button>{/each}</div>{/if}
   </div>
-  <div class="switch" role="group" aria-label={t.views.board}>{#each Object.entries(COLUMNS) as [key, states]}<button type="button" aria-pressed={column === key} onclick={() => (chosen = key)}>{key === "review" ? t.reviewShort : t.columns[key]} <span class="num">{shown.filter((x) => states.includes(x.status)).length}</span></button>{/each}</div>
+  <div class="switch" role="group" aria-label={t.views.board}>{#each Object.entries(COLUMNS) as [key, states]}<button type="button" aria-pressed={chosen === key} onclick={() => (chosen = chosen === key ? "" : key)}><span class="num">{shown.filter((x) => states.includes(x.status)).length}</span> <span>{key === "review" ? t.reviewShort : t.columns[key]}</span></button>{/each}</div>
   <div class="columns">
     {#each Object.entries(COLUMNS) as [key, states]}
       {@const list = shown.filter((x) => states.includes(x.status))}
-      <section class={`column ${key}`} class:picked={column === key}><h2>{t.columns[key]} <span class="num">{list.length}</span></h2>
+      <section class={`column ${key}`} class:away={chosen ? chosen !== key : !list.length} class:whole={whole[key] || chosen === key}><h2>{t.columns[key]} <span class="num">{list.length}</span></h2>
         {#each list as x (x.id)}
           <a class="card" class:blocked={x.status === "blocked"} href={`${link(board?.name ?? "")}/${x.id}`}>
             <span class="ref"><span>#{x.id}</span>{#if x.area}<span>{x.area}</span>{/if}{#if t.priority[x.priority]}<span class={x.priority}><Icon name={x.priority === "high" ? "up" : "low"} size={18} /><span class="hidden">{t.priority[x.priority]}</span><span aria-hidden="true">{t.rank[x.priority]}</span></span>{/if}</span>
@@ -58,12 +59,18 @@
               {#if said(x)}<span class="due" title={room.many(t.board.comments, said(x))}><Icon name="comment" size={16} />{said(x)}</span>{/if}</span>
           </a>
         {:else}<p class="soft">{t.board.none}</p>{/each}
+        {#if list.length > FEW}<button type="button" class="rest" onclick={() => (whole = { ...whole, [key]: true })}>{room.say(t.board.rest, { n: list.length - FEW })}</button>{/if}
       </section>
     {/each}
   </div>
   {#if all.some((x) => x.status === "cancelled")}<p class="soft">{room.many(t.board.cancelled, all.filter((x) => x.status === "cancelled").length)}</p>{/if}
 {:else}<Empty {room} kind="board" />{/if}
 
+{#if choosing}
+  <Sheet small title={t.views.board} closeLabel={t.task.close} close={() => (choosing = false)}>
+    <ul class="choose">{#each names as name (name)}{@const [done, total] = progress(name)}<li><a href={link(name)} aria-current={here === name ? "page" : undefined} onclick={() => { choosing = false; chosen = ""; person = "*"; }}><strong>{name || t.board.main}</strong><span class="num">{room.say(t.today.of, { done, all: total })}</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="8" /><rect class="fill" width={total ? (done / total) * 100 : 0} height="8" /></svg></a></li>{/each}</ul>
+  </Sheet>
+{/if}
 {#if opened}
   <Sheet title={opened.title} closeLabel={t.task.close} close={() => (location.hash = link(board?.name ?? ""))}>
     <p class="ref"><span>#{opened.id}</span><span class={`state ${opened.status}`}>{t.status[opened.status]}</span>{#if t.priority[opened.priority]}<span class={opened.priority}><Icon name={opened.priority === "high" ? "up" : "low"} size={18} />{t.priority[opened.priority]}</span>{/if}</p>

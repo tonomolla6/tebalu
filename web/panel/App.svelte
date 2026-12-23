@@ -50,7 +50,7 @@
 <svelte:head>{#if brand.css}<link rel="stylesheet" href={base + brand.css}>{/if}</svelte:head>
 
 {#snippet logo()}<a class="logo" href="#today">{#if brand.logo}<img src={base + brand.logo} alt="" height="40">{/if}<strong>{room.data.team.name}</strong></a>{/snippet}
-{#snippet item(key, label)}<a href={`#${key}`} aria-current={view === key ? "page" : undefined}><Icon name={key} /><span class="label">{label}</span>{#if key === "votes" && room.pending.length}<span class="count hot">{room.pending.length}</span>{:else if room.counts[key]}<span class="count">{room.counts[key]}</span>{/if}</a>{/snippet}
+{#snippet item(key, label)}<a href={`#${key}`} aria-current={view === key ? "page" : undefined}><Icon name={key} /><span class="label">{label}</span>{#if key === "votes" && room.asked}<span class="count hot">{room.asked}</span>{:else if room.counts[key]}<span class="count">{room.counts[key]}</span>{/if}</a>{/snippet}
 {#snippet powered()}<a class="powered" href="/" target="_blank" rel="noopener">{t.powered} <Logo /></a>{/snippet}
 
 {#if room.problem}
@@ -73,7 +73,7 @@
       <View {room} />
       <footer class="foot">{@render powered()}</footer>
     </main>
-    <nav class="tabs" aria-label={t.views.more}>{#each TABS as key}<a href={`#${key}`} aria-current={tab(key) ? "page" : undefined}><Icon name={key} /><span>{t.short[key] ?? t.views[key]}</span>{#if key === "votes" && room.pending.length}<span class="count hot">{room.pending.length}</span>{/if}</a>{/each}</nav>
+    <nav class="tabs" aria-label={t.views.more}>{#each TABS as key}<a href={`#${key}`} aria-current={tab(key) ? "page" : undefined}><Icon name={key} /><span>{t.short[key] ?? t.views[key]}</span>{#if key === "votes" && room.asked}<span class="count hot">{room.asked}</span>{/if}</a>{/each}</nav>
   </div>
   {#if inviting}<Invite {room} close={() => (inviting = false)} />{/if}
 {:else}<p class="loading" aria-busy="true">…</p>{/if}

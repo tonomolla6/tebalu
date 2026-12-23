@@ -62,13 +62,23 @@ export async function countNewTeam(env: Env, who: string): Promise<void> {
   await countHourly(env, "create", "everyone", LIMITS.teamsPerHourTotal);
 }
 
+async function thisHour(action: string, who: string) {
+  const hour = Math.floor(NOW() / 3_600_000);
+  return { hour, key: await sha256(`${action}:${who}:${hour}`) };
+}
+
 /** Hourly limit. The caller is hashed together with the hour, so the table never holds an address. */
 export async function countHourly(env: Env, action: string, who: string, limit: number): Promise<void> {
-  const hour = Math.floor(NOW() / 3_600_000);
-  const key = await sha256(`${action}:${who}:${hour}`);
+  const { hour, key } = await thisHour(action, who);
   const row = await env.DB.prepare("INSERT INTO counters VALUES (?, 1, ?) ON CONFLICT (key) DO UPDATE SET count = count + 1 RETURNING count")
     .bind(key, (hour + 1) * 3_600_000).first<{ count: number }>();
   if (row!.count > limit) throw new ToolError("too_many_requests", "Too many attempts this hour. Try again later.");
+}
+
+/** Gives one attempt back: it turned out to be a good one. */
+export async function forgive(env: Env, action: string, who: string): Promise<void> {
+  const { key } = await thisHour(action, who);
+  await env.DB.prepare("UPDATE counters SET count = count - 1 WHERE key = ? AND count > 0").bind(key).run();
 }
 
 export const cleanUp = (env: Env) =>

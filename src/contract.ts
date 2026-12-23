@@ -11,7 +11,10 @@ export const LIMITS = {
   sessionsPerAgent: 500,
   pictureBytes: 512 * 1024,
   cssBytes: 16 * 1024,
+  /** Wrong ones: whoever knows the password is never locked out. */
   passwordTriesPerHour: 20,
+  /** From the panel, per address. */
+  votesPerHour: 200,
   decisionsPerTeam: 1_000,
   versionsPerDecision: 30,
   notesPerTeam: 500,

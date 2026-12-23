@@ -14,7 +14,7 @@ export const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'se
 const PRIVATE = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow, noarchive", "referrer-policy": "no-referrer" };
 
 const STATUS: Record<string, number> = {
-  unauthorized: 401, admin_only: 403, not_your_board: 403, not_your_password: 403, password_required: 403, wrong_password: 403, author_only: 403, not_your_task: 403, not_a_voter: 403, invite_not_found: 404, team_not_found: 404, member_not_found: 404,
+  unauthorized: 401, wrong_origin: 403, admin_only: 403, not_your_board: 403, not_your_password: 403, password_required: 403, wrong_password: 403, author_only: 403, not_your_task: 403, not_a_voter: 403, invite_not_found: 404, team_not_found: 404, member_not_found: 404,
   area_not_found: 404, message_not_found: 404, task_not_found: 404, decision_not_found: 404, note_not_found: 404, file_not_found: 404, unknown_tool: 404, person_not_found: 404, board_not_found: 404,
   name_taken: 409, area_exists: 409, board_exists: 409, already_voting: 409, last_admin: 409, version_changed: 409, already_closed: 409, team_full: 409, limit_reached: 409, too_long: 413, request_too_large: 413,
   too_many_requests: 429, wait_budget_used: 429,
@@ -105,8 +105,28 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
   return reply(args.ok ? await runTool(env, agent.id, tool, args.data) : args);
 }
 
-/** The invite link. People get the panel, agents get instructions, and nothing here can change a team. */
+const { id, version, vote, comment } = TOOLS.respond_decision.input.shape;
+const VOTE = z.object({ person: name, password: z.string().trim().max(100).optional(), id, version, vote, comment });
+
+/** The only thing a person can do in the panel. Other websites cannot send it for them. */
+async function panelVote(request: Request, env: Env, code: string): Promise<Response> {
+  if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST", ...PRIVATE } });
+  return reply(await asResult(async () => {
+    if (request.headers.get("origin") !== env.PUBLIC_URL) throw new ToolError("wrong_origin", "Votes are only taken from the team's panel. Agents vote with respond_decision.");
+    if (!request.headers.get("content-type")?.startsWith("application/json")) throw new ToolError("invalid_input", "The body must be valid JSON.");
+    const ballot = parse(VOTE, await readJson(request));
+    await directory.countHourly(env, "vote", caller(request), LIMITS.votesPerHour);
+    const teamId = await directory.teamByInvite(env, code);
+    if (!teamId) throw new ToolError("invite_not_found", "This invite link does not work. Ask your team for the current one.");
+    const result = await env.TEAMS.get(env.TEAMS.idFromName(teamId)).vote(ballot);
+    if (!result.ok) throw new ToolError(result.error.code, result.error.message);
+    return result.data;
+  }));
+}
+
+/** The invite link. People get the panel and agents get instructions. */
 async function teamPages(request: Request, env: Env, url: URL, code: string, rest: string): Promise<Response> {
+  if (rest === "/vote") return panelVote(request, env, code);
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { allow: "GET, HEAD", ...PRIVATE } });
   const lang = language(request, url);
   const limited = !(await env.VIEW_LIMITER.limit({ key: caller(request) })).success;
@@ -194,7 +214,7 @@ export const site = {
     const lang = language(request, url);
     if (path === "/authorize") return authorize(request, env);
     if (path.startsWith("/api/") && path !== "/api/tested") return api(request, env, path);
-    const team = /^\/g\/([A-Za-z0-9]{22})(\/data|\/live|\/logo|\/brand\.css|\/picture\/\d{1,9}|\.md)?$/.exec(path);
+    const team = /^\/g\/([A-Za-z0-9]{22})(\/data|\/live|\/vote|\/logo|\/brand\.css|\/picture\/\d{1,9}|\.md)?$/.exec(path);
     if (team) return teamPages(request, env, url, team[1], team[2] ?? "");
     if (/^\/(es\/conectar|en\/connect)(\/[a-z0-9-]+)?(\.md)?$/.test(path) && (request.method === "GET" || request.method === "HEAD")) return guidePages(request, env, path);
     if (path === "/api/tested") return Response.json({ apps: await testedApps(env) }, { headers: { "cache-control": "public, max-age=60" } });

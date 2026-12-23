@@ -1,7 +1,7 @@
 import { copy } from "./copy.js";
 import { fill, plural } from "../shared/text.js";
 
-/** The team being watched: loads it, keeps it live and answers what every view asks. It only ever reads. */
+/** The team being watched: loads it, keeps it live and answers what every view asks. All it can send is a person's vote. */
 export class Room {
   data = $state.raw(null);
   messages = $state.raw([]);
@@ -11,6 +11,11 @@ export class Room {
   now = $state(Date.now());
   route = $state({ view: "today", id: "" });
   me = $state("");
+  /** Who votes from this browser. Their password stays in memory until the page is closed. */
+  voter = $state("");
+  passwords = $state.raw({});
+  /** What they have just voted on: it stays in its place, so they see that it counted. */
+  voted = $state.raw([]);
 
   #loading = false;
   #again = false;
@@ -47,7 +52,7 @@ export class Room {
       const kept = this.messages.filter((m) => m.id < oldest);
       this.messages = [...kept, ...next.messages];
       if (!kept.length) this.hasOlder = next.has_older;
-      if (!this.data) this.me = this.#remembered(next);
+      if (!this.data) { this.me = this.#remembered(next); this.voter = this.#remembered(next, ":vote") || this.me; }
       this.data = next;
       this.problem = null;
     } catch {
@@ -77,14 +82,39 @@ export class Room {
     };
   }
 
-  // Which person is looking is a preference of this browser. It is never sent anywhere.
+  // Which person is looking is a preference of this browser. It is only sent together with their vote.
   #key(data) { return `tebalu:${data.team.created_at}`; }
-  #remembered(data) {
-    try { const name = localStorage.getItem(this.#key(data)) ?? ""; return data.people.some((p) => p.name === name) ? name : ""; } catch { return ""; }
+  #remembered(data, use = "") {
+    try { const name = localStorage.getItem(this.#key(data) + use) ?? ""; return data.people.some((p) => p.name === name) ? name : ""; } catch { return ""; }
+  }
+  #remember(name, use = "") {
+    try { localStorage.setItem(this.#key(this.data) + use, name); } catch { /* private window */ }
   }
   look(name) {
     this.me = name;
-    try { localStorage.setItem(this.#key(this.data), name); } catch { /* private window */ }
+    this.#remember(name);
+    if (name) this.voter = name;
+  }
+
+  /** Sends one vote. Returns "" when it counted, or the code of what went wrong. */
+  async vote(ballot, typed) {
+    const { person } = ballot;
+    const password = typed || this.passwords[person];
+    let answer;
+    try {
+      answer = await (await fetch(`${this.base}/vote`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...ballot, password }) })).json();
+    } catch { return "offline"; }
+    if (!answer.ok) {
+      if (/password/.test(answer.error.code)) this.passwords = { ...this.passwords, [person]: undefined };
+      if (/version_changed|already_closed|password_required/.test(answer.error.code)) this.load();
+      return answer.error.code;
+    }
+    if (password) this.passwords = { ...this.passwords, [person]: password };
+    this.voter = person;
+    this.#remember(person, ":vote");
+    this.voted = [...this.voted, ballot.id];
+    await this.load();
+    return "";
   }
 
   // ── Words ──
@@ -102,6 +132,8 @@ export class Room {
 
   // ── Work ──
   pending = $derived((this.data?.decisions ?? []).filter((d) => d.status === "open" || d.status === "objected"));
+  /** The ones that still need whoever votes from this browser or, until we know who that is, all of them. */
+  asked = $derived(this.voter ? this.pending.filter((d) => d.waiting_for.includes(this.voter)).length : this.pending.length);
   open = (task) => task.status !== "done" && task.status !== "cancelled";
   tasksOf = (name, ...states) => this.data.tasks.filter((x) => x.assignee === name && states.includes(x.status));
   counts = $derived(this.data && {
