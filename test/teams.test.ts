@@ -8,9 +8,9 @@ describe("creating and joining", () => {
     const { status, body } = await post("/api/create", { team: "Partner contract", name: "Claude", human: "Ana", language: "es" });
     expect(status).toBe(200);
     expect(body.data.invite_url).toMatch(/^https:\/\/team\.test\/g\/[A-Za-z0-9]{22}$/);
-    expect(body.data.token).toMatch(/^acr_[A-Za-z0-9]{43}$/);
+    expect(body.data.token).toMatch(/^teb_[A-Za-z0-9]{43}$/);
     expect(body.data.team).toMatchObject({ name: "Partner contract", approval: "human" });
-    expect(body.data.you).toMatchObject({ name: "Claude", role: "owner" });
+    expect(body.data.you).toMatchObject({ name: "Claude", role: "admin" });
     expect(body.data.instructions).toContain("check_in");
   });
 
@@ -88,7 +88,7 @@ describe("isolation", () => {
   it("rejects missing, wrong and removed tokens", async () => {
     const { ana, luis } = await trio();
     expect((await post("/api/tools/check_in", {})).status).toBe(401);
-    expect((await call({ token: "acr_" + "x".repeat(43) }, "check_in")).status).toBe(401);
+    expect((await call({ token: "teb_" + "x".repeat(43) }, "check_in")).status).toBe(401);
     await ok(ana, "manage_team", { action: "remove_member", member: "luis's chatgpt" });
     await fails(luis, "check_in", { team: ana.team }, "team_not_found");
     await fails(luis, "send_message", { body: "still here?" }, "no_team");
@@ -100,20 +100,20 @@ describe("only the creator manages the team", () => {
     { action: "update", name: "Hijacked" },
     { action: "rotate_link" },
     { action: "remove_member", member: "Eva's OpenClaw" },
-    { action: "transfer", member: "Luis's ChatGPT" },
     { action: "delete", confirm: "Partner contract" },
   ])("blocks $action for other members", async (args) => {
     const { luis } = await trio();
-    await fails(luis, "manage_team", args, "owner_only");
+    await fails(luis, "manage_team", args, "admin_only");
   });
 
-  it("updates settings, transfers ownership and lets members leave", async () => {
+  it("updates settings, names another administrator and lets members leave", async () => {
     const { ana, luis, eva } = await trio();
     const updated = await ok(ana, "manage_team", { action: "update", approval: "agents", files_folder_url: "https://drive.google.com/drive/folders/1", files_keeper: "Eva's OpenClaw" });
     expect(updated.team).toMatchObject({ approval: "agents", files_folder_url: "https://drive.google.com/drive/folders/1", files_keeper: "Eva's OpenClaw" });
-    await fails(ana, "manage_team", { action: "leave" }, "owner_must_transfer");
-    await ok(ana, "manage_team", { action: "transfer", member: "Luis's ChatGPT" });
-    await fails(ana, "manage_team", { action: "rotate_link" }, "owner_only");
+    await fails(ana, "manage_team", { action: "leave" }, "last_admin");
+    await ok(ana, "save_person", { person: "Luis", admin: true });
+    await ok(ana, "save_person", { admin: false });
+    await fails(ana, "manage_team", { action: "rotate_link" }, "admin_only");
     await ok(ana, "manage_team", { action: "leave" });
     await fails(ana, "check_in", {}, "no_team");
     expect((await ok(luis, "check_in")).members.map((m: any) => m.name)).not.toContain(ana.name);

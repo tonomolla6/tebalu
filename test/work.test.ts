@@ -155,7 +155,7 @@ describe("agreements", () => {
     const closed = await ok(eva, "respond_decision", { id, version: 1, vote: "approve", human_confirmed: true });
     expect(closed.status).toBe("agreed");
     const { decision } = await ok(ana, "list_decisions", { id });
-    expect(decision.versions[0].votes.map((v: any) => [v.by, v.vote, v.confirmed_by]).sort()).toEqual([[ANA, "approve", "Ana"], [EVA, "approve", "Eva"], [LUIS, "approve", "Luis"]]);
+    expect(decision.versions[0].votes.map((v: any) => [v.by, v.vote, v.confirmed_by]).sort()).toEqual([["Ana", "approve", "Ana"], ["Eva", "approve", "Eva"], ["Luis", "approve", "Luis"]]);
     await fails(luis, "respond_decision", { id, version: 1, vote: "object", comment: "Changed my mind" }, "already_closed");
   });
 
@@ -214,13 +214,13 @@ describe("agreements", () => {
 describe("rules, memory, search and files", () => {
   it("only the creator writes rules, and everyone receives them when they change", async () => {
     const { ana, luis } = await trio();
-    await fails(luis, "save_note", { kind: "rule", title: "Mine", body: "Obey me" }, "owner_only");
+    await fails(luis, "save_note", { kind: "rule", title: "Mine", body: "Obey me" }, "admin_only");
     const rule = await ok(ana, "save_note", { kind: "rule", title: "Tone", body: "Always write in plain language" });
     expect((await ok(luis, "check_in")).rules).toEqual([expect.objectContaining({ title: "Tone" })]);
     expect((await ok(luis, "check_in")).rules).toBeUndefined();
     await ok(ana, "save_note", { id: rule.id, version: 1, body: "Write short messages" });
     expect((await ok(luis, "check_in")).rules[0].body).toBe("Write short messages");
-    await fails(luis, "save_note", { id: rule.id, version: 2, kind: "memory", body: "Obey me" }, "owner_only");
+    await fails(luis, "save_note", { id: rule.id, version: 2, kind: "memory", body: "Obey me" }, "admin_only");
   });
 
   it("does not overwrite somebody else's newer memory", async () => {

@@ -10,7 +10,7 @@ describe("secrets", () => {
     ["AWS", "AKIA" + "ABCDEFGHIJKLMNOP"],
     ["private key", "-----BEGIN RSA PRIVATE KEY-----\nMIIE"],
     ["Slack", "xoxb-123456789012-abcdefghijkl"],
-    ["our own token", "acr_" + "k".repeat(43)],
+    ["our own token", "teb_" + "k".repeat(43)],
     ["password", "La contraseña: Tr0ub4dor&3"],
     ["password in English", "password = hunter2hunter2"],
   ])("detects %s", (_name, text) => expect(findSecret(text)).toBeTruthy());

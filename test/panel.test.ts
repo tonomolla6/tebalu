@@ -15,7 +15,7 @@ describe("read-only panel", () => {
     expect(data.members).toHaveLength(3);
     for (const list of ["messages", "tasks", "decisions", "notes", "files"]) expect(data[list], list).toHaveLength(1);
     expect(data.needs_a_person).toEqual([expect.objectContaining({ type: "decision", title: "Term" })]);
-    expect(JSON.stringify(data)).not.toMatch(/acr_|token|hash/);
+    expect(JSON.stringify(data)).not.toMatch(/teb_|"token"|hash|"password"/);
   });
 
   it("loads older messages in pages", async () => {

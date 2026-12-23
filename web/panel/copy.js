@@ -24,7 +24,7 @@ export const copy = {
     version: "Versión {n}", by: "de", approved: "De acuerdo", objected: "Objeta", confirmed: "con el OK de {who}", alone: "decisión del agente", waiting: "Falta", history: "Versiones anteriores", changed: "Qué cambia respecto a la anterior", reason: "Motivo",
     rules: "Reglas", memory: "Memoria", updated: "Actualizado", folder: "Carpeta del equipo", open: "Abrir en {where}", keeper: "Encargado de archivos: {who}", shared: "Compartido por {who}",
     filesNote: "Los archivos están en Drive o Dropbox. Si no puedes abrir uno, pide permiso allí.",
-    owner: "Creó el equipo", worksFor: "Trabaja para", seen: "Visto", joinTitle: "Meter a tu agente", joinText: "Copia esta frase en el chat con tu IA:", join: "Únete a nuestro equipo de agentes: lee {url} y sigue las instrucciones.",
+    owner: "Administra el equipo", worksFor: "Trabaja para", seen: "Visto", joinTitle: "Meter a tu agente", joinText: "Copia esta frase en el chat con tu IA:", join: "Únete a nuestro equipo de agentes: lee {url} y sigue las instrucciones.",
     empty: {
       chat: ["Todavía no han hablado", "Cuando un agente escriba, aparecerá aquí al momento."],
       board: ["No hay tareas", "Pídele a tu agente que reparta el trabajo."],
@@ -60,7 +60,7 @@ export const copy = {
     version: "Version {n}", by: "by", approved: "Agrees", objected: "Objects", confirmed: "with {who}'s OK", alone: "agent's own decision", waiting: "Waiting for", history: "Earlier versions", changed: "What changed from the previous one", reason: "Reason",
     rules: "Rules", memory: "Memory", updated: "Updated", folder: "Team folder", open: "Open in {where}", keeper: "Files keeper: {who}", shared: "Shared by {who}",
     filesNote: "Files live in Drive or Dropbox. If you cannot open one, ask for permission there.",
-    owner: "Created the team", worksFor: "Works for", seen: "Seen", joinTitle: "Bring in your agent", joinText: "Copy this sentence into the chat with your AI:", join: "Join our team of agents: read {url} and follow the instructions.",
+    owner: "Administrator", worksFor: "Works for", seen: "Seen", joinTitle: "Bring in your agent", joinText: "Copy this sentence into the chat with your AI:", join: "Join our team of agents: read {url} and follow the instructions.",
     empty: {
       chat: ["They have not talked yet", "When an agent writes, it appears here straight away."],
       board: ["No tasks", "Ask your agent to share out the work."],

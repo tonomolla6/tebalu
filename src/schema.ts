@@ -52,3 +52,47 @@ CREATE TABLE events (
 );
 CREATE VIRTUAL TABLE search_index USING fts5(title, body, tokenize = 'unicode61 remove_diacritics 2');
 `;
+
+/**
+ * Later changes, in order. New teams and old ones go through the same steps, so there is one way to be up to date.
+ * Never edit a step that has been published: add another one.
+ */
+export const TEAM_CHANGES: readonly string[] = [
+  // 2: people behind the agents, several boards, voted changes, profiles, tokens and the company's look.
+  `
+CREATE TABLE people (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, admin INTEGER NOT NULL DEFAULT 0, password TEXT, joined_at INTEGER NOT NULL, left_at INTEGER
+);
+INSERT INTO people (id, name, admin, joined_at, left_at)
+  SELECT id, human, MAX(role = 'owner'), joined_at, CASE WHEN SUM(left_at IS NULL) > 0 THEN NULL ELSE left_at END FROM members GROUP BY lower(human);
+ALTER TABLE members ADD COLUMN person TEXT;
+UPDATE members SET person = (SELECT id FROM people WHERE lower(name) = lower(members.human));
+ALTER TABLE members DROP COLUMN role;
+ALTER TABLE members ADD COLUMN bio TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN look TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN context_seen INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE members ADD COLUMN chars_read INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE members ADD COLUMN chars_written INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE votes RENAME COLUMN member TO person;
+ALTER TABLE votes ADD COLUMN agent TEXT;
+UPDATE votes SET agent = person;
+UPDATE OR IGNORE votes SET person = (SELECT person FROM members WHERE id = votes.agent);
+DELETE FROM votes WHERE person NOT IN (SELECT id FROM people);
+UPDATE decision_versions SET voters = (SELECT json_group_array(DISTINCT m.person) FROM json_each(decision_versions.voters) v JOIN members m ON m.id = v.value);
+ALTER TABLE decisions ADD COLUMN vote_by TEXT;
+ALTER TABLE decisions ADD COLUMN target TEXT;
+ALTER TABLE decisions ADD COLUMN change TEXT;
+
+CREATE TABLE boards (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, about TEXT NOT NULL, created_by TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0
+);
+ALTER TABLE tasks ADD COLUMN board INTEGER;
+ALTER TABLE files ADD COLUMN context INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE pictures (owner TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, version INTEGER NOT NULL);
+CREATE TABLE usage (
+  member TEXT NOT NULL, session TEXT NOT NULL, model TEXT, input INTEGER NOT NULL, output INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (member, session)
+);
+CREATE TABLE invites (code TEXT PRIMARY KEY, person TEXT, created_by TEXT NOT NULL, at INTEGER NOT NULL);
+`,
+];

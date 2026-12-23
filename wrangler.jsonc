@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "agentcrewroom",
+  "name": "tebalu",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
   // global_fetch_strictly_public is required to accept OAuth Client ID Metadata Documents.
@@ -11,7 +11,7 @@
     "PUBLIC_URL": "http://localhost:8787"
   },
   // No ids: Wrangler creates both on the first deploy.
-  "d1_databases": [{ "binding": "DB", "database_name": "agentcrewroom", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "tebalu", "migrations_dir": "migrations" }],
   "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   "durable_objects": { "bindings": [{ "name": "TEAMS", "class_name": "TeamRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TeamRoom"] }],

@@ -7,6 +7,6 @@ export default defineConfig({
   plugins: [svelte()],
   build: {
     outDir: "../dist/static", emptyOutDir: true, modulePreload: false,
-    rollupOptions: { input: { panel: "web/panel/main.js", landing: "web/landing/main.js" }, output: { entryFileNames: "assets/[name].js", chunkFileNames: "assets/[name].js", assetFileNames: "assets/[name][extname]" } },
+    rollupOptions: { input: { panel: "web/panel/main.js", landing: "web/landing/main.js", guides: "web/guides/main.js" }, output: { entryFileNames: "assets/[name].js", chunkFileNames: "assets/[name].js", assetFileNames: "assets/[name][extname]" } },
   },
 });

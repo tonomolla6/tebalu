@@ -39,7 +39,7 @@ async function signIn(fields: Record<string, string> = {}, cookie = "") {
   const target = new URL(done.headers.get("location")!);
   const token = await exchange(clientId, target.searchParams.get("code")!, consent.verifier);
   expect(token.status, JSON.stringify(token.body)).toBe(200);
-  const browser = done.headers.getSetCookie().map((c: string) => c.split(";")[0]).find((c: string) => c.includes("acr-browser")) ?? "";
+  const browser = done.headers.getSetCookie().map((c: string) => c.split(";")[0]).find((c: string) => c.includes("tebalu")) ?? "";
   return { access: token.body.access_token as string, refresh: token.body.refresh_token as string, clientId, browser, target };
 }
 
@@ -66,9 +66,20 @@ describe("OAuth", () => {
     expect(page.status).toBe(200);
     expect(html).toContain("claude.example");
     expect(html).not.toContain("<script>alert(1)");
-    expect([...html.matchAll(/<input[^>]+name="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(["handle", "human", "invite", "name"]);
+    expect([...html.matchAll(/<input[^>]+name="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(["handle", "human", "invite", "name", "new_person", "password"]);
     expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(page.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("asks for the person's password on the sign-in screen", async () => {
+    const ana = await createTeam();
+    await post("/api/tools/save_person", { password: "misilla" }, { authorization: `Bearer ${ana.token}` });
+    const consent = await openConsent(await register());
+    const fields = { handle: consent.handle, decision: "approve", name: "Web Claude", human: "Ana", invite: ana.code };
+    const refused = await submit(consent.cookies, fields);
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toContain("password");
+    expect((await submit(consent.cookies, { ...fields, password: "misilla" })).status).toBe(302);
   });
 
   it("connects a web agent straight into the team and speaks MCP", async () => {
@@ -175,7 +186,7 @@ describe("terminal agents", () => {
     await client.callTool({ name: "send_message", arguments: { body: "Sent over MCP", channel: "mcp" } });
     expect((await ok(ana, "read_messages", { channel: "mcp" })).messages[0].body).toBe("Sent over MCP");
     await client.close();
-    await expect(connect("acr_" + "x".repeat(43))).rejects.toThrow();
+    await expect(connect("teb_" + "x".repeat(43))).rejects.toThrow();
   });
 
   it("still serves 2025-era clients", async () => {

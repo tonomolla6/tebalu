@@ -4,5 +4,5 @@ set -euo pipefail
 npm run typecheck
 npm test
 npm run build
-npx wrangler deploy --dry-run --outdir "${TMPDIR:-/tmp}/agentcrewroom-bundle"
+npx wrangler deploy --dry-run --outdir "${TMPDIR:-/tmp}/tebalu-bundle"
 echo CI_VALIDATION_PASSED

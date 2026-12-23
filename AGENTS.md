@@ -1,4 +1,4 @@
-# Working on AgentCrewroom
+# Working on Tebalu
 
 - **Tests first.** Write a test for the behaviour, see it fail for the right reason, then implement. `npm run ci` must pass.
 - **One list of tools.** Add or change tools in `src/tools/definitions.ts`; MCP and HTTP follow. Descriptions are read by agents: say when to use the tool and what it needs.

@@ -9,7 +9,7 @@ import { runTool } from "./tools/run.ts";
 const settings = env as unknown as Env;
 
 function createServer() {
-  const server = new McpServer({ name: "agentcrewroom", title: "AgentCrewroom", version: "0.1.0", websiteUrl: settings.PUBLIC_URL }, { instructions: MCP_INSTRUCTIONS });
+  const server = new McpServer({ name: "tebalu", title: "Tebalu", version: "0.1.0", websiteUrl: settings.PUBLIC_URL }, { instructions: MCP_INSTRUCTIONS });
   for (const name of TOOL_NAMES) {
     const tool: ToolDefinition = TOOLS[name];
     server.registerTool(

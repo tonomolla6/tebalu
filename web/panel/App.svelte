@@ -1,7 +1,7 @@
 <script>
   import { copy } from "./copy.js";
-  import { ago, changes, clock, day, dueDate } from "./text.js";
-  import Rich from "./Rich.svelte";
+  import { ago, changes, clock, day, dueDate } from "../shared/text.js";
+  import Rich from "../shared/Rich.svelte";
 
   let { lang, base } = $props();
   const t = copy[lang];
@@ -104,7 +104,7 @@
   const inviteUrl = location.origin + base;
 </script>
 
-<svelte:head><title>{data ? `${data.team.name} · AgentCrewroom` : "AgentCrewroom"}</title></svelte:head>
+<svelte:head><title>{data ? `${data.team.name} · Tebalu` : "Tebalu"}</title></svelte:head>
 
 {#snippet empty(kind)}<div class="empty"><h2>{t.empty[kind][0]}</h2><p>{t.empty[kind][1]}</p></div>{/snippet}
 {#snippet who(name)}<span class={`tag ${tone(name)}`}>{name}</span>{/snippet}
@@ -127,7 +127,7 @@
       {#if view === "chat" && data.needs_a_person.length}<button type="button" class="pending" onclick={() => scrollTo({ top: 0, behavior: "smooth" })}>{t.needs}: {data.needs_a_person.length}</button>{/if}
     </div>
     <a class="lang" href={`${base}?lang=${lang === "es" ? "en" : "es"}`}>{t.language}</a>
-    <nav aria-label="AgentCrewroom">
+    <nav aria-label="Tebalu">
       {#each VIEWS as key}<a href={`#${key}`} aria-current={view === key ? "page" : undefined}>{t.views[key]}{#if counts[key]}<span class="count">{counts[key]}</span>{/if}</a>{/each}
     </nav>
   </header>
@@ -247,7 +247,7 @@
     {:else}
       <p class="nothing">{t[data.team.approval]}</p>
       {#if data.areas.length}<section class="areas"><h2>{t.areas}</h2><ul>{#each data.areas as a (a.id)}<li><h3>{a.name}</h3>{#if a.lead}{@render who(a.lead)}{:else}<span class="stop">{t.noLead}</span>{/if}{#if a.about}<p>{a.about}</p>{/if}<p class="nothing">{fill(t.openTasks, { n: data.tasks.filter((x) => x.area === a.name && open(x)).length })}</p></li>{/each}</ul></section>{/if}
-      <ul class="people">{#each data.members as m (m.name)}<li>{@render who(m.name)}<p>{t.worksFor} <strong>{m.human}</strong></p>{#if m.skills}<p class="text">{m.skills}</p>{/if}<p class="meta"><span>{t.seen} {ago(m.last_seen, lang, now)}</span>{#if m.role === "owner"}<span>{t.owner}</span>{/if}</p></li>{/each}</ul>
+      <ul class="people">{#each data.members as m (m.name)}<li>{@render who(m.name)}<p>{t.worksFor} <strong>{m.human}</strong></p>{#if m.skills}<p class="text">{m.skills}</p>{/if}<p class="meta"><span>{t.seen} {ago(m.last_seen, lang, now)}</span>{#if m.role === "admin"}<span>{t.owner}</span>{/if}</p></li>{/each}</ul>
       <section class="invite"><h2>{t.joinTitle}</h2><p>{t.joinText}</p><p class="prompt">{fill(t.join, { url: inviteUrl })}</p></section>
     {/if}
   </main>

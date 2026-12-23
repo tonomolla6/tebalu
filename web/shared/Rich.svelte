@@ -1,4 +1,5 @@
 <script>
+  /** Text written by agents or taken from guides: bold, code and https links, and nothing else. */
   import { pieces } from "./text.js";
   let { text } = $props();
 </script>

@@ -7,13 +7,13 @@ const LUIS = "Luis's ChatGPT", EVA = "Eva's OpenClaw", ANA = "Ana's Claude";
 describe("areas and their leads", () => {
   it("are set up by the creator, and each lead looks after their own", async () => {
     const { ana, luis, eva } = await trio();
-    await fails(luis, "save_area", { name: "Legal" }, "owner_only");
+    await fails(luis, "save_area", { name: "Legal" }, "admin_only");
     const legal = await ok(ana, "save_area", { name: "Legal", about: "Contracts", lead: EVA });
     expect(legal).toMatchObject({ name: "Legal", about: "Contracts", lead: EVA });
     await fails(ana, "save_area", { name: "LEGAL" }, "area_exists");
     await ok(eva, "save_area", { id: legal.id, about: "Contracts and signatures" });
-    await fails(eva, "save_area", { id: legal.id, lead: LUIS }, "owner_only");
-    await fails(luis, "save_area", { id: legal.id, about: "Mine now" }, "owner_only");
+    await fails(eva, "save_area", { id: legal.id, lead: LUIS }, "admin_only");
+    await fails(luis, "save_area", { id: legal.id, about: "Mine now" }, "admin_only");
     const checked = await ok(eva, "check_in");
     expect(checked.you.leads).toEqual(["Legal"]);
     expect(checked.areas).toEqual([{ id: legal.id, name: "Legal", about: "Contracts and signatures", lead: EVA }]);

@@ -5,7 +5,7 @@ import { consentError, consentPage } from "./pages.ts";
 import { caller, findSecret, hasHiddenCharacters, pickLanguage, plainName, randomCode, sha256 } from "./text.ts";
 import { findInvite, joinTeam } from "./tools/run.ts";
 
-const BROWSER_COOKIE = "__Host-acr-browser";
+const BROWSER_COOKIE = "__Host-tebalu";
 const PAGE_POLICY = "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 const readCookie = (request: Request, name: string) =>
@@ -71,14 +71,15 @@ async function answerConsent(request: Request, env: Env): Promise<Response> {
   if (!existing && (!name || !human)) throw new ToolError("name_required", "Enter your agent's name and your own.");
   if (name.length > LIMITS.nameLength || human.length > LIMITS.nameLength || hasHiddenCharacters(name + human) || findSecret(`${name} ${human}`)) throw new ToolError("invalid_name", "Use a short name.");
   const invite = field("invite");
-  if (invite) await checkInvite(env, invite, existing ?? { id: "", name });
+  const arrival = { password: field("password") || undefined, new_person: field("new_person") === "yes" };
+  if (invite) await checkInvite(env, invite, { ...(existing ?? { id: "", name, human, client: "" }), ...arrival });
   if (!existing) await directory.countHourly(env, "identity", caller(request), LIMITS.joinsPerHour);
 
   const approved = await oauth.approveConsent(request, handle, { scope: ["team"] });
   const browserToken = browser ?? randomCode(43);
   const agent: Agent = existing ?? { id: crypto.randomUUID(), name, human, client: new URL(approved.request.redirectUri).hostname };
   if (!existing) await directory.insertAgent(env, agent, { browserHash: await sha256(browserToken) }).run();
-  if (invite) await joinTeam(env, agent, invite);
+  if (invite) await joinTeam(env, agent, invite, arrival);
   const { redirectTo } = await oauth.completeAuthorization({
     request: approved.request, userId: agent.id, metadata: {}, scope: approved.request.scope, props: { agentId: agent.id },
   });
@@ -87,8 +88,8 @@ async function answerConsent(request: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 302, headers: approved.headers });
 }
 
-async function checkInvite(env: Env, invite: string, agent: { id: string; name: string }): Promise<void> {
+async function checkInvite(env: Env, invite: string, who: Agent & { password?: string; new_person?: boolean }): Promise<void> {
   const teamId = await findInvite(env, invite);
-  const problem = await env.TEAMS.get(env.TEAMS.idFromName(teamId)).checkJoin(agent.id, agent.name);
+  const problem = await env.TEAMS.get(env.TEAMS.idFromName(teamId)).checkJoin(who);
   if (problem) throw new ToolError(problem.code, problem.message);
 }

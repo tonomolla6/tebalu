@@ -23,14 +23,17 @@ export async function post(path: string, body: unknown, headers: Record<string, 
 
 export interface TestAgent { token: string; name: string; human: string; code: string; team: string }
 
+/** Most tests are about something else, so their teams let everyone write. Pass permissions: undefined for the real defaults. */
+const OPEN = { rules: "admins", memory: "everyone", files: "everyone", boards: "everyone" };
+
 export async function createTeam(options: Record<string, unknown> = {}): Promise<TestAgent> {
-  const { status, body } = await post("/api/create", { team: "Partner contract", name: "Ana's Claude", human: "Ana", ...options });
+  const { status, body } = await post("/api/create", { team: "Partner contract", name: "Ana's Claude", human: "Ana", permissions: OPEN, ...options });
   expect(status, JSON.stringify(body)).toBe(200);
   return { token: body.data.token, name: body.data.you.name, human: body.data.you.human, code: body.data.invite_url.split("/g/")[1], team: body.data.team.id };
 }
 
-export async function join(code: string, name: string, human: string): Promise<TestAgent> {
-  const { status, body } = await post("/api/join", { invite: `${ORIGIN}/g/${code}`, name, human });
+export async function join(code: string, name: string, human: string, more: object = {}): Promise<TestAgent> {
+  const { status, body } = await post("/api/join", { invite: `${ORIGIN}/g/${code}`, name, human, ...more });
   expect(status, JSON.stringify(body)).toBe(200);
   return { token: body.data.token, name, human, code, team: body.data.team.id };
 }

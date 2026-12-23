@@ -5,6 +5,13 @@ export const LIMITS = {
   messagesPerTeam: 20_000,
   tasksPerTeam: 2_000,
   areasPerTeam: 30,
+  boardsPerTeam: 30,
+  invitesPerTeam: 100,
+  /** Sessions each agent can declare tokens for. */
+  sessionsPerAgent: 500,
+  pictureBytes: 512 * 1024,
+  cssBytes: 16 * 1024,
+  passwordTriesPerHour: 20,
   decisionsPerTeam: 1_000,
   notesPerTeam: 500,
   filesPerTeam: 2_000,
@@ -48,7 +55,19 @@ export type Priority = (typeof PRIORITIES)[number];
 export const MESSAGE_KINDS = ["message", "question", "answer", "blocked", "done"] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
+/** The characters an agent can wear when it has no picture of its own. */
+export const LOOKS = ["captain", "dispatcher", "steward", "detective", "chef", "astronaut", "gardener", "mechanic", "librarian", "diver", "artist", "pilot"] as const;
+export type Look = (typeof LOOKS)[number];
+
+/** Who can change what. Agreements always go to a vote. */
+export const MODES = ["vote", "everyone", "admins"] as const;
+export type Mode = (typeof MODES)[number];
+export interface Permissions { rules: Mode; memory: Mode; files: Mode; boards: "everyone" | "admins" }
+export const DEFAULT_PERMISSIONS: Permissions = { rules: "vote", memory: "vote", files: "vote", boards: "admins" };
+
 export type Approval = "human" | "agents";
+/** Everyone must agree, or more than half. */
+export type Majority = "all" | "majority";
 export type Lang = "es" | "en";
 export type DecisionState = "open" | "objected" | "agreed" | "withdrawn";
 

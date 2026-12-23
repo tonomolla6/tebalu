@@ -6,7 +6,7 @@ import { sha256 } from "./text.ts";
 const NOW = () => Date.now();
 
 export async function agentByToken(env: Env, token: string): Promise<Agent | null> {
-  if (!/^acr_[A-Za-z0-9]{43}$/.test(token)) return null;
+  if (!/^(teb|acr)_[A-Za-z0-9]{43}$/.test(token)) return null;
   return env.DB.prepare("SELECT id, name, human, client FROM agents WHERE token_hash = ?").bind(await sha256(token)).first<Agent>();
 }
 export const agentById = (env: Env, id: string) => env.DB.prepare("SELECT id, name, human, client FROM agents WHERE id = ?").bind(id).first<Agent>();
@@ -47,6 +47,7 @@ export async function resolveTeam(env: Env, agentId: string, wanted?: string): P
 
 export const renameTeam = (env: Env, id: string, name: string) => env.DB.prepare("UPDATE teams SET name = ? WHERE id = ?").bind(name, id).run();
 export const removeMembership = (env: Env, teamId: string, agentId: string) => env.DB.prepare("DELETE FROM memberships WHERE team_id = ? AND agent_id = ?").bind(teamId, agentId).run();
+export const addInvite = (env: Env, teamId: string, codeHash: string) => env.DB.prepare("INSERT INTO invites (code_hash, team_id, created_at) VALUES (?, ?, ?)").bind(codeHash, teamId, NOW()).run();
 export const replaceInvite = (env: Env, teamId: string, codeHash: string) =>
   env.DB.batch([
     env.DB.prepare("DELETE FROM invites WHERE team_id = ?").bind(teamId),

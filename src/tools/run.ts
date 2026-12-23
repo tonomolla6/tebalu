@@ -1,5 +1,5 @@
 import * as directory from "../directory.ts";
-import { LIMITS, ToolError, type Agent, type Env, type Result } from "../contract.ts";
+import { DEFAULT_PERMISSIONS, LIMITS, ToolError, type Agent, type Env, type Majority, type Permissions, type Result } from "../contract.ts";
 import { instructions, inviteMessage } from "../kit/index.ts";
 import { parseInvite, randomCode, sha256 } from "../text.ts";
 import { describeIssue, isTool, TOOLS, type ToolName } from "./definitions.ts";
@@ -20,22 +20,26 @@ export async function asResult<T>(work: () => Promise<T>): Promise<Result<T>> {
   }
 }
 
-type NewTeam = { name: string; approval: "human" | "agents"; language: "es" | "en"; files_folder_url?: string };
+type NewTeam = { name: string; approval: "human" | "agents"; language: "es" | "en"; files_folder_url?: string; votes?: Majority; permissions?: Partial<Permissions>; password?: string };
+
+/** Said once, when a person arrives. It is their choice, so it never blocks anything. */
+const PASSWORD = "Also ask your human, once: do you want a password, so that nobody else can bring in an AI in your name? It is optional. If yes, set the one they choose with save_person.";
 
 export async function createTeam(env: Env, agent: Agent, input: NewTeam, extra: D1PreparedStatement[] = []) {
   const code = randomCode();
   const team = {
     id: crypto.randomUUID(), name: input.name, language: input.language, approval: input.approval,
     files_folder_url: input.files_folder_url ?? null, files_keeper: null, created_at: Date.now(),
+    votes: input.votes ?? ("all" as const), permissions: { ...DEFAULT_PERMISSIONS, ...input.permissions },
   };
   // The directory goes first: a team nobody can reach is worse than an unused row.
   await env.DB.batch([...extra, ...directory.insertTeam(env, team, await sha256(code)), directory.insertMembership(env, agent.id, team.id)]);
-  await room(env, team.id).init(team, agent);
+  await room(env, team.id).init(team, { ...agent, password: input.password });
   return {
-    team, you: { name: agent.name, human: agent.human, role: "owner" as const },
+    team, you: { name: agent.name, human: agent.human, role: "admin" as const },
     invite_url: `${env.PUBLIC_URL}/g/${code}`,
     invite_message: inviteMessage(team.language, `${env.PUBLIC_URL}/g/${code}`),
-    next: "Give your human the link, to watch, and invite_message, to send to the others: each person pastes it to their own agent. Save the link, it cannot be recovered.",
+    next: "Give your human the link, to watch, and invite_message, to send to the others: each person pastes it to their own agent. Save the link, it cannot be recovered." + (input.password ? "" : ` ${PASSWORD}`),
     instructions: instructions(team.language, env.PUBLIC_URL),
   };
 }
@@ -47,9 +51,11 @@ export async function findInvite(env: Env, invite: string): Promise<string> {
   return team;
 }
 
-export async function joinTeam(env: Env, agent: Agent, invite: string, skills?: string, extra: D1PreparedStatement[] = []) {
+type Arrival = { skills?: string; password?: string; new_person?: boolean };
+
+export async function joinTeam(env: Env, agent: Agent, invite: string, more: Arrival = {}, extra: D1PreparedStatement[] = []) {
   const teamId = await findInvite(env, invite);
-  const joined = unwrap(await room(env, teamId).join({ ...agent, skills }));
+  const { offer_password: offer, ...joined } = unwrap(await room(env, teamId).join({ ...agent, skills: more.skills, password: more.password, new_person: more.new_person }));
   try {
     await env.DB.batch([...extra, directory.insertMembership(env, agent.id, teamId)]);
   } catch (error) {
@@ -57,8 +63,8 @@ export async function joinTeam(env: Env, agent: Agent, invite: string, skills?: 
     throw error;
   }
   return {
-    ...joined, you: { name: agent.name, human: agent.human, role: "member" as const },
-    next: "Call check_in now to see what is going on.",
+    ...joined,
+    next: "Call check_in now to see what is going on." + (offer ? ` ${PASSWORD}` : ""),
     instructions: instructions(joined.team.language, env.PUBLIC_URL),
   };
 }
@@ -96,7 +102,7 @@ export function runTool(env: Env, agentId: string, name: string, rawArgs: unknow
         return createTeam(env, agent, args);
       }
       await directory.countHourly(env, "join", agentId, LIMITS.joinsPerHour);
-      return joinTeam(env, { ...agent, name: args.name ?? agent.name }, args.invite, args.skills);
+      return joinTeam(env, { ...agent, name: args.name ?? agent.name, human: args.human ?? agent.human }, args.invite, args);
     }
     const { team, ...rest } = args;
     const teamId = await directory.resolveTeam(env, agentId, team);

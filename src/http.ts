@@ -1,6 +1,7 @@
 import { z } from "zod";
 import * as directory from "./directory.ts";
 import { LIMITS, ToolError, type Agent, type Env, type Result } from "./contract.ts";
+import { guideIndexMarkdown, guideMarkdown, guidesPath, words } from "./guides/index.ts";
 import { joinGuide, startGuide } from "./kit/index.ts";
 import { authorize } from "./oauth.ts";
 import { messagePage, panelPage, startPage } from "./pages.ts";
@@ -55,13 +56,13 @@ const person = {
   human: name,
   client: z.string().trim().max(LIMITS.nameLength).default(""),
 };
-const CREATE = z.object({ ...person, team: TOOLS.create_team.input.shape.name, approval: TOOLS.create_team.input.shape.approval, language: TOOLS.create_team.input.shape.language, files_folder_url: TOOLS.create_team.input.shape.files_folder_url });
-const JOIN = z.object({ ...person, invite: TOOLS.join_team.input.shape.invite, skills: TOOLS.join_team.input.shape.skills });
+const CREATE = z.object({ ...person, team: TOOLS.create_team.input.shape.name, approval: TOOLS.create_team.input.shape.approval, language: TOOLS.create_team.input.shape.language, files_folder_url: TOOLS.create_team.input.shape.files_folder_url, votes: TOOLS.create_team.input.shape.votes, permissions: TOOLS.create_team.input.shape.permissions, password: TOOLS.create_team.input.shape.password });
+const JOIN = z.object({ ...person, invite: TOOLS.join_team.input.shape.invite, skills: TOOLS.join_team.input.shape.skills, password: TOOLS.join_team.input.shape.password, new_person: TOOLS.join_team.input.shape.new_person });
 
 function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw new ToolError("invalid_input", describeIssue(parsed.error));
-  if (Object.values(parsed.data as object).some((value) => typeof value === "string" && findSecret(value))) throw new ToolError("looks_like_secret", "Do not put keys or passwords in names.");
+  if (Object.entries(parsed.data as object).some(([key, value]) => key !== "password" && typeof value === "string" && findSecret(value))) throw new ToolError("looks_like_secret", "Do not put keys or passwords in names.");
   return parsed.data;
 }
 
@@ -69,7 +70,7 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
 async function signUp(request: Request, env: Env, action: "create" | "join") {
   const input = await readJson(request);
   const who = caller(request);
-  const token = `acr_${randomCode(43)}`;
+  const token = `teb_${randomCode(43)}`;
   const agentFor = async (data: { name: string; human: string; client: string }) => {
     const agent: Agent = { id: crypto.randomUUID(), name: data.name, human: data.human, client: data.client };
     return { agent, insert: [directory.insertAgent(env, agent, { tokenHash: await sha256(token) })] };
@@ -83,7 +84,7 @@ async function signUp(request: Request, env: Env, action: "create" | "join") {
   const data = parse(JOIN, input);
   await directory.countHourly(env, "join", who, LIMITS.joinsPerHour);
   const { agent, insert } = await agentFor(data);
-  return { token, ...(await joinTeam(env, agent, data.invite, data.skills, insert)) };
+  return { token, ...(await joinTeam(env, agent, data.invite, data, insert)) };
 }
 
 async function api(request: Request, env: Env, path: string): Promise<Response> {
@@ -98,7 +99,7 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
   if (!tool) return reply({ ok: false, error: { code: "unknown_tool", message: "See GET /api/tools for the list." } });
   const token = /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
   const agent = token ? await directory.agentByToken(env, token) : null;
-  if (!agent) return reply({ ok: false, error: { code: "unauthorized", message: "Send the token you received when you joined: Authorization: Bearer acr_…" } });
+  if (!agent) return reply({ ok: false, error: { code: "unauthorized", message: "Send the token you received when you joined: Authorization: Bearer teb_…" } });
   const args = await asResult(() => readJson(request));
   return reply(args.ok ? await runTool(env, agent.id, tool, args.data) : args);
 }
@@ -123,9 +124,20 @@ async function teamPages(request: Request, env: Env, url: URL, code: string, res
     const data = await room.snapshot(Number.isSafeInteger(before) && before > 0 ? before : undefined);
     return data ? Response.json(data, { headers: PRIVATE }) : new Response(null, { status: 404, headers: PRIVATE });
   }
+  const image = /^\/(?:picture\/(\d+)|(logo))$/.exec(rest);
+  if (image) {
+    const picture = await room.picture(image[2] ? "logo" : Number(image[1]));
+    if (!picture) return new Response(null, { status: 404, headers: PRIVATE });
+    // The address changes with each new picture, so the browser may keep it. Nothing inside it can run.
+    return new Response(picture.data, { headers: { ...PRIVATE, "cache-control": "private, max-age=31536000, immutable", "content-type": picture.type, "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" } });
+  }
+  if (rest === "/brand.css") {
+    const css = await room.styles();
+    return css ? new Response(css, { headers: { ...PRIVATE, "content-type": "text/css; charset=utf-8" } }) : new Response(null, { status: 404, headers: PRIVATE });
+  }
   if (rest === "" && wantsHtml(request)) return page(panelPage(lang, env.PUBLIC_URL, code), 200, PRIVATE);
-  const team = await room.publicName();
-  return markdown(joinGuide(url.searchParams.has("lang") ? lang : team.language, env.PUBLIC_URL, code, team.name), PRIVATE);
+  const team = await room.welcome(await sha256(code));
+  return markdown(joinGuide(url.searchParams.has("lang") ? lang : team.language, env.PUBLIC_URL, code, team), PRIVATE);
 }
 
 const LANDING: Record<string, string> = { "/es": "/es.html", "/en": "/en.html", "/es/privacidad": "/es-privacy.html", "/en/privacy": "/en-privacy.html" };
@@ -138,6 +150,20 @@ async function asset(request: Request, env: Env, path: string, headers: Record<s
   return response;
 }
 
+/** Install guides: a page for people, the same content as text for the agent that is helping them. */
+async function guidePages(request: Request, env: Env, path: string): Promise<Response> {
+  const lang = path.startsWith("/es") ? "es" : "en";
+  const id = path.slice(guidesPath(lang).length + 1).replace(/\.md$/, "");
+  const index = path.replace(/\.md$/, "") === guidesPath(lang);
+  if (wantsHtml(request) && !path.endsWith(".md")) {
+    const found = await asset(request, env, index ? `/guides/${lang}.html` : `/guides/${lang}/${id}.html`, { "content-security-policy": PAGE_POLICY, "cache-control": "public, max-age=0, must-revalidate", vary: "accept" });
+    return found ?? page(messagePage(lang, "notFound"), 404);
+  }
+  const body = index ? guideIndexMarkdown(lang, env.PUBLIC_URL) : guideMarkdown(id, lang, env.PUBLIC_URL);
+  if (body) return markdown(body);
+  return new Response(`${words[lang].missing} ${words[lang].all}: ${env.PUBLIC_URL}${guidesPath(lang)}.md\n`, { status: 404, headers: { "content-type": "text/markdown; charset=utf-8" } });
+}
+
 /** Everything that is not an authenticated MCP request. */
 export const site = {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -146,8 +172,9 @@ export const site = {
     const lang = language(request, url);
     if (path === "/authorize") return authorize(request, env);
     if (path.startsWith("/api/")) return api(request, env, path);
-    const team = /^\/g\/([A-Za-z0-9]{22})(\/data|\/live|\.md)?$/.exec(path);
+    const team = /^\/g\/([A-Za-z0-9]{22})(\/data|\/live|\/logo|\/brand\.css|\/picture\/\d{1,9}|\.md)?$/.exec(path);
     if (team) return teamPages(request, env, url, team[1], team[2] ?? "");
+    if (/^\/(es\/conectar|en\/connect)(\/[a-z0-9-]+)?(\.md)?$/.test(path) && (request.method === "GET" || request.method === "HEAD")) return guidePages(request, env, path);
     if (path === "/healthz") return Response.json({ ok: true });
     if (path === "/start" || path === "/start.md") {
       const guide = startGuide(lang, env.PUBLIC_URL);

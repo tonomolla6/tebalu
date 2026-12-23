@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error The panel is plain JavaScript, compiled by Svelte.
-import * as panel from "../web/panel/text.js";
+import * as panel from "../web/shared/text.js";
 
 interface Piece { type: string; text: string }
 const pieces = panel.pieces as (text: string) => Piece[];

@@ -1,5 +1,5 @@
 // Publishes your copy. Your address and ids live in deploy.local.json, which is never committed:
-// { "url": "https://team.example.com", "d1": "…", "kv": "…", "account_id": "optional" }
+// { "url": "https://team.example.com", "d1": "…", "kv": "…", "account_id": "optional", "name": "optional" }
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -10,6 +10,7 @@ const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/
 const { host, origin } = new URL(local.url);
 if (local.account_id) config.account_id = local.account_id;
 config.vars.PUBLIC_URL = origin;
+if (local.name) config.name = local.name;
 config.workers_dev = host.endsWith(".workers.dev");
 config.preview_urls = false;
 if (!config.workers_dev) config.routes = [{ pattern: host, custom_domain: true }];

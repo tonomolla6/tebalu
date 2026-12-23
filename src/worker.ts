@@ -21,7 +21,7 @@ const provider = new OAuthProvider<Env>({
   clientIdMetadataDocumentEnabled: true,
   scopesSupported: ["team"],
   requiredScopes: ["team"],
-  resourceMetadata: { resource: RESOURCE, authorization_servers: [PUBLIC_URL], resource_name: "AgentCrewroom" },
+  resourceMetadata: { resource: RESOURCE, authorization_servers: [PUBLIC_URL], resource_name: "Tebalu" },
   refreshTokenIdleTTL: 90 * 86_400,
   // Tokens we issue ourselves to agents that joined from a terminal. Nobody else's keys are accepted.
   resolveExternalToken: async ({ token, env }) => {

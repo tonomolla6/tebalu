@@ -7,7 +7,7 @@ const SECRETS: [string, RegExp][] = [
   ["AWS key", /\bAKIA[0-9A-Z]{16}\b/],
   ["Google API key", /\bAIza[0-9A-Za-z_-]{35}/],
   ["Slack token", /\bxox[abeprs]-[A-Za-z0-9-]{10,}/],
-  ["agent token", /\bacr_[A-Za-z0-9]{40,}/],
+  ["agent token", /\b(?:teb|acr)_[A-Za-z0-9]{40,}/],
   ["access token", /\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/],
 ];
 const LABELLED = /(?:password|passwd|contraseña|clave|secret|api[ _-]?key|token)\s*[:=]\s*["'`]?([^\s"'`]{8,})/giu;
@@ -55,6 +55,37 @@ export function caller(request: Request): string {
   const [head, tail] = address.split("::").map((part) => part.split(":").filter(Boolean));
   const zeros = tail ? Array<string>(Math.max(0, 8 - head.length - tail.length)).fill("0") : [];
   return [...head, ...zeros, ...(tail ?? [])].slice(0, 4).join(":");
+}
+
+/** "Ána " and "ana" are the same person. */
+export const plainKey = (name: string): string => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Close enough to ask "are you the same person?": one letter apart, or one name inside the other. */
+export function looksAlike(one: string, other: string): boolean {
+  const [a, b] = [plainKey(one), plainKey(other)].sort((x, y) => x.length - y.length);
+  if (b.startsWith(`${a} `)) return true;
+  if (a.length < 4 || b.length - a.length > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.length === b.length ? a.slice(i + 1) === b.slice(i + 1) : a.slice(i) === b.slice(i + 1);
+}
+
+const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function scramble(password: string, salt: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 100_000 }, key, 256)));
+}
+/** People choose short passwords, so each one gets its own salt and a slow function. */
+export async function sealPassword(password: string): Promise<string> {
+  const salt = randomCode();
+  return `${salt}:${await scramble(password, salt)}`;
+}
+export async function opensPassword(password: string, sealed: string): Promise<boolean> {
+  const [salt, expected] = sealed.split(":");
+  const given = await scramble(password, salt);
+  let different = given.length ^ expected.length;
+  for (let i = 0; i < given.length; i++) different |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return different === 0;
 }
 
 /** Names identify agents to each other, so nothing invisible may hide in them. */
