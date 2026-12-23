@@ -67,11 +67,16 @@ test("looking around never sends anything", async ({ page, request }) => {
   for (const view of VIEWS) {
     await visit(page, t.path, view);
     await expect(page.locator("form, input, textarea, select, [contenteditable]")).toHaveCount(0);
-    for (const button of await page.locator("main button:visible").all()) {
+    // The way in is tried on its own below: it leaves the panel, and the door is where people do send something.
+    for (const button of await page.locator("main button:visible").filter({ hasNotText: /^\s*Entrar/ }).all()) {
       await button.click();
       if (await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
     }
+    await expect(page.locator(".shell")).toBeVisible();
   }
+  await visit(page, t.path, "votes");
+  await page.getByRole("button", { name: "Entrar para votar" }).first().click();
+  await expect(page.getByRole("heading", { name: "¿Quién eres?" })).toBeVisible();
   expect(sent).toEqual([]);
 });
 
