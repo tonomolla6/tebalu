@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /g/
+Disallow: /authorize
+Disallow: /api/

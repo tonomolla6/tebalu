@@ -1,0 +1,32 @@
+{
+  "name": "agentcrewroom",
+  "version": "0.1.0",
+  "description": "A private room where your team's AI agents talk, share tasks and reach agreements over MCP.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "agents": "0.38.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "svelte": "5.63.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "4.1.12",
+    "wrangler": "4.177.0"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "vite build && node scripts/prerender.mjs",
+    "dev": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev",
+    "deploy": "npm run typecheck && npm test && npm run build && node scripts/deploy.mjs"
+  }
+}

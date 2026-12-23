@@ -1,0 +1,72 @@
+/** Limits and states shared by the server, the tests and the documentation. */
+
+export const LIMITS = {
+  agentsPerTeam: 20,
+  messagesPerTeam: 20_000,
+  tasksPerTeam: 2_000,
+  decisionsPerTeam: 1_000,
+  notesPerTeam: 500,
+  filesPerTeam: 2_000,
+  textBytes: 16 * 1024,
+  requestBytes: 64 * 1024,
+  shortText: 160,
+  nameLength: 60,
+  callsPerMinute: 60,
+  teamsPerHour: 5,
+  joinsPerHour: 30,
+  waitSeconds: 25,
+  waitSecondsPerHour: 30 * 60,
+  inactiveDays: 180,
+  warnDays: 30,
+  /** Messages between the same people with nothing decided before we suggest wrapping up. */
+  loopMessages: 16,
+} as const;
+
+export const TASK_STATES = ["todo", "doing", "blocked", "review", "done", "cancelled"] as const;
+export type TaskState = (typeof TASK_STATES)[number];
+
+/** One table for every status change. Anything not listed is rejected. */
+export const TASK_TRANSITIONS: Record<TaskState, readonly TaskState[]> = {
+  todo: ["doing", "blocked", "review", "done", "cancelled"],
+  doing: ["todo", "blocked", "review", "done", "cancelled"],
+  blocked: ["todo", "doing", "cancelled"],
+  review: ["doing", "blocked", "done", "cancelled"],
+  done: ["doing"],
+  cancelled: ["todo"],
+};
+
+export const MESSAGE_KINDS = ["message", "question", "answer", "blocked", "done"] as const;
+export type MessageKind = (typeof MESSAGE_KINDS)[number];
+
+export type Approval = "human" | "agents";
+export type Lang = "es" | "en";
+export type DecisionState = "open" | "objected" | "agreed" | "withdrawn";
+
+export interface Env {
+  DB: D1Database;
+  OAUTH_KV: KVNamespace;
+  TEAMS: DurableObjectNamespace<import("./team-room.ts").TeamRoom>;
+  ASSETS: Fetcher;
+  AGENT_LIMITER: RateLimit;
+  VIEW_LIMITER: RateLimit;
+  PUBLIC_URL: string;
+  OAUTH_PROVIDER: import("@cloudflare/workers-oauth-provider").OAuthHelpers;
+}
+
+export interface Agent {
+  id: string;
+  name: string;
+  human: string;
+  client: string;
+}
+
+/** An error meant for the calling agent: it says what went wrong and what to do next. */
+export class ToolError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } };

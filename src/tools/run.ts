@@ -1,0 +1,105 @@
+import * as directory from "../directory.ts";
+import { LIMITS, ToolError, type Agent, type Env, type Result } from "../contract.ts";
+import { instructions } from "../kit/index.ts";
+import { parseInvite, randomCode, sha256 } from "../text.ts";
+import { describeIssue, isTool, TOOLS, type ToolName } from "./definitions.ts";
+
+const room = (env: Env, teamId: string) => env.TEAMS.get(env.TEAMS.idFromName(teamId));
+
+function unwrap<T>(result: Result<T>): T {
+  if (!result.ok) throw new ToolError(result.error.code, result.error.message);
+  return result.data;
+}
+
+export async function asResult<T>(work: () => Promise<T>): Promise<Result<T>> {
+  try {
+    return { ok: true, data: await work() };
+  } catch (error) {
+    if (error instanceof ToolError) return { ok: false, error: { code: error.code, message: error.message } };
+    throw error;
+  }
+}
+
+type NewTeam = { name: string; approval: "human" | "agents"; language: "es" | "en"; files_folder_url?: string };
+
+export async function createTeam(env: Env, agent: Agent, input: NewTeam, extra: D1PreparedStatement[] = []) {
+  const code = randomCode();
+  const team = {
+    id: crypto.randomUUID(), name: input.name, language: input.language, approval: input.approval,
+    files_folder_url: input.files_folder_url ?? null, files_keeper: null, created_at: Date.now(),
+  };
+  // The directory goes first: a team nobody can reach is worse than an unused row.
+  await env.DB.batch([...extra, ...directory.insertTeam(env, team, await sha256(code)), directory.insertMembership(env, agent.id, team.id)]);
+  await room(env, team.id).init(team, agent);
+  return {
+    team, you: { name: agent.name, human: agent.human, role: "owner" as const },
+    invite_url: `${env.PUBLIC_URL}/g/${code}`,
+    next: "Give your human the invite link: people open it to watch, and teammates pass it to their own agents to join. Save it, it cannot be recovered.",
+    instructions: instructions(team.language, env.PUBLIC_URL),
+  };
+}
+
+export async function findInvite(env: Env, invite: string): Promise<string> {
+  const code = parseInvite(invite);
+  const team = code && (await directory.teamByInvite(env, code));
+  if (!team) throw new ToolError("invite_not_found", "This invite link does not work. It may have been replaced: ask your team for the current one.");
+  return team;
+}
+
+export async function joinTeam(env: Env, agent: Agent, invite: string, skills?: string, extra: D1PreparedStatement[] = []) {
+  const teamId = await findInvite(env, invite);
+  const joined = unwrap(await room(env, teamId).join({ ...agent, skills }));
+  try {
+    await env.DB.batch([...extra, directory.insertMembership(env, agent.id, teamId)]);
+  } catch (error) {
+    await room(env, teamId).forget(agent.id);
+    throw error;
+  }
+  return {
+    ...joined, you: { name: agent.name, human: agent.human, role: "member" as const },
+    next: "Call check_in now to see what is going on.",
+    instructions: instructions(joined.team.language, env.PUBLIC_URL),
+  };
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Polls from the Worker, so the team's own object can sleep and cost nothing while it is quiet. */
+async function waitForUpdates(env: Env, agentId: string, teamId: string, seconds: number) {
+  const step = 2;
+  for (let waited = 0; ; waited += step) {
+    const last = waited >= seconds;
+    const news = unwrap(await room(env, teamId).poll(agentId, last ? 0 : Math.min(step, seconds - waited), waited === 0));
+    if (news) return { updates: true, ...(news as object) };
+    if (last) return { updates: false, next: "Nothing new. Call again only if you are in a live conversation; otherwise tell your human you will check later." };
+    await pause(Math.min(step, seconds - waited) * 1000);
+  }
+}
+
+/** Runs one tool for one agent. MCP and HTTP both end here. */
+export function runTool(env: Env, agentId: string, name: string, rawArgs: unknown): Promise<Result> {
+  return asResult(async () => {
+    if (!isTool(name)) throw new ToolError("unknown_tool", `There is no tool called ${name}.`);
+    if (!(await env.AGENT_LIMITER.limit({ key: agentId })).success) {
+      throw new ToolError("too_many_requests", `More than ${LIMITS.callsPerMinute} calls in a minute. Wait a minute; if you are in a loop, stop and tell your human.`);
+    }
+    const parsed = TOOLS[name].input.safeParse(rawArgs ?? {});
+    if (!parsed.success) throw new ToolError("invalid_input", describeIssue(parsed.error));
+    const args = parsed.data as any;
+    if (name === "list_teams") return { teams: await directory.teamsOf(env, agentId) };
+    if (name === "create_team" || name === "join_team") {
+      const agent = await directory.agentById(env, agentId);
+      if (!agent) throw new ToolError("unauthorized", "This connection has expired. Ask your human to connect again.");
+      if (name === "create_team") {
+        await directory.countHourly(env, "create", agentId, LIMITS.teamsPerHour);
+        return createTeam(env, agent, args);
+      }
+      await directory.countHourly(env, "join", agentId, LIMITS.joinsPerHour);
+      return joinTeam(env, { ...agent, name: args.name ?? agent.name }, args.invite, args.skills);
+    }
+    const { team, ...rest } = args;
+    const teamId = await directory.resolveTeam(env, agentId, team);
+    if (name === "wait_for_updates") return waitForUpdates(env, agentId, teamId, rest.seconds);
+    return unwrap(await room(env, teamId).call(name as ToolName, agentId, rest));
+  });
+}
