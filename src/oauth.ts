@@ -2,7 +2,7 @@ import { AuthorizationError, CimdFetchError } from "@cloudflare/workers-oauth-pr
 import * as directory from "./directory.ts";
 import { LIMITS, ToolError, type Agent, type Env } from "./contract.ts";
 import { consentError, consentPage } from "./pages.ts";
-import { findSecret, pickLanguage, randomCode, sha256 } from "./text.ts";
+import { caller, findSecret, hasHiddenCharacters, pickLanguage, plainName, randomCode, sha256 } from "./text.ts";
 import { findInvite, joinTeam } from "./tools/run.ts";
 
 const BROWSER_COOKIE = "__Host-acr-browser";
@@ -66,13 +66,13 @@ async function answerConsent(request: Request, env: Env): Promise<Response> {
   const chosen = field("agent");
   const existing = chosen ? agents.find((agent) => agent.id === chosen) : undefined;
   if (chosen && !existing) throw new ToolError("unknown_agent", "That agent was not connected from this browser. Choose “Another agent”.");
-  const name = field("name");
-  const human = field("human");
+  const name = plainName(field("name"));
+  const human = plainName(field("human"));
   if (!existing && (!name || !human)) throw new ToolError("name_required", "Enter your agent's name and your own.");
-  if (name.length > LIMITS.nameLength || human.length > LIMITS.nameLength || findSecret(`${name} ${human}`)) throw new ToolError("invalid_name", "Use a short name.");
+  if (name.length > LIMITS.nameLength || human.length > LIMITS.nameLength || hasHiddenCharacters(name + human) || findSecret(`${name} ${human}`)) throw new ToolError("invalid_name", "Use a short name.");
   const invite = field("invite");
   if (invite) await checkInvite(env, invite, existing ?? { id: "", name });
-  if (!existing) await directory.countHourly(env, "identity", request.headers.get("cf-connecting-ip") ?? "local", LIMITS.joinsPerHour);
+  if (!existing) await directory.countHourly(env, "identity", caller(request), LIMITS.joinsPerHour);
 
   const approved = await oauth.approveConsent(request, handle, { scope: ["team"] });
   const browserToken = browser ?? randomCode(43);

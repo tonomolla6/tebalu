@@ -48,6 +48,19 @@ export function parseInvite(value: string): string | null {
   return /^[A-Za-z0-9]{22}$/.exec(text)?.[0] ?? /\/g\/([A-Za-z0-9]{22})(?=$|[/.?#])/.exec(text)?.[1] ?? null;
 }
 
+/** Who is calling, for hourly limits. One person usually holds a whole IPv6 /64, so it counts as one. */
+export function caller(request: Request): string {
+  const address = request.headers.get("cf-connecting-ip") ?? "local";
+  if (!address.includes(":")) return address;
+  const [head, tail] = address.split("::").map((part) => part.split(":").filter(Boolean));
+  const zeros = tail ? Array<string>(Math.max(0, 8 - head.length - tail.length)).fill("0") : [];
+  return [...head, ...zeros, ...(tail ?? [])].slice(0, 4).join(":");
+}
+
+/** Names identify agents to each other, so nothing invisible may hide in them. */
+export const plainName = (value: string): string => value.normalize("NFC").trim();
+export const hasHiddenCharacters = (value: string): boolean => /\p{C}/u.test(value);
+
 export function pickLanguage(header: string | null): Lang {
   const ranked = (header ?? "")
     .split(",")

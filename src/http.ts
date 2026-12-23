@@ -4,8 +4,8 @@ import { LIMITS, ToolError, type Agent, type Env, type Result } from "./contract
 import { joinGuide, startGuide } from "./kit/index.ts";
 import { authorize } from "./oauth.ts";
 import { messagePage, panelPage, startPage } from "./pages.ts";
-import { findSecret, pickLanguage, randomCode, sha256 } from "./text.ts";
-import { describeIssue, TOOL_NAMES, TOOLS } from "./tools/definitions.ts";
+import { caller, findSecret, pickLanguage, randomCode, sha256 } from "./text.ts";
+import { describeIssue, name, TOOL_NAMES, TOOLS } from "./tools/definitions.ts";
 import { asResult, createTeam, joinTeam, runTool } from "./tools/run.ts";
 
 export const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -13,8 +13,8 @@ const PRIVATE = { "cache-control": "no-store", "x-robots-tag": "noindex, nofollo
 
 const STATUS: Record<string, number> = {
   unauthorized: 401, owner_only: 403, author_only: 403, not_your_task: 403, not_a_voter: 403, invite_not_found: 404, team_not_found: 404, member_not_found: 404,
-  message_not_found: 404, task_not_found: 404, decision_not_found: 404, note_not_found: 404, file_not_found: 404, unknown_tool: 404,
-  name_taken: 409, version_changed: 409, already_closed: 409, team_full: 409, limit_reached: 409, too_long: 413, request_too_large: 413,
+  area_not_found: 404, message_not_found: 404, task_not_found: 404, decision_not_found: 404, note_not_found: 404, file_not_found: 404, unknown_tool: 404,
+  name_taken: 409, area_exists: 409, version_changed: 409, already_closed: 409, team_full: 409, limit_reached: 409, too_long: 413, request_too_large: 413,
   too_many_requests: 429, wait_budget_used: 429,
 };
 
@@ -51,8 +51,8 @@ async function readJson(request: Request): Promise<unknown> {
 }
 
 const person = {
-  name: z.string().trim().min(1).max(LIMITS.nameLength),
-  human: z.string().trim().min(1).max(LIMITS.nameLength),
+  name,
+  human: name,
   client: z.string().trim().max(LIMITS.nameLength).default(""),
 };
 const CREATE = z.object({ ...person, team: TOOLS.create_team.input.shape.name, approval: TOOLS.create_team.input.shape.approval, language: TOOLS.create_team.input.shape.language, files_folder_url: TOOLS.create_team.input.shape.files_folder_url });
@@ -68,7 +68,7 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
 /** An agent with a terminal needs no browser: it gets its own token here, once. */
 async function signUp(request: Request, env: Env, action: "create" | "join") {
   const input = await readJson(request);
-  const who = request.headers.get("cf-connecting-ip") ?? "local";
+  const who = caller(request);
   const token = `acr_${randomCode(43)}`;
   const agentFor = async (data: { name: string; human: string; client: string }) => {
     const agent: Agent = { id: crypto.randomUUID(), name: data.name, human: data.human, client: data.client };
@@ -76,7 +76,7 @@ async function signUp(request: Request, env: Env, action: "create" | "join") {
   };
   if (action === "create") {
     const data = parse(CREATE, input);
-    await directory.countHourly(env, "create", who, LIMITS.teamsPerHour);
+    await directory.countNewTeam(env, who);
     const { agent, insert } = await agentFor(data);
     return { token, ...(await createTeam(env, agent, { ...data, name: data.team }, insert)) };
   }
@@ -107,7 +107,7 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
 async function teamPages(request: Request, env: Env, url: URL, code: string, rest: string): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { allow: "GET, HEAD", ...PRIVATE } });
   const lang = language(request, url);
-  const limited = !(await env.VIEW_LIMITER.limit({ key: request.headers.get("cf-connecting-ip") ?? "local" })).success;
+  const limited = !(await env.VIEW_LIMITER.limit({ key: caller(request) })).success;
   if (limited) return new Response("Too many requests", { status: 429, headers: { "retry-after": "60", ...PRIVATE } });
   const teamId = await directory.teamByInvite(env, code);
   if (!teamId) return wantsHtml(request) ? page(messagePage(lang, "missing"), 404, PRIVATE) : reply({ ok: false, error: { code: "invite_not_found", message: "This invite link does not work. Ask your team for the current one." } });

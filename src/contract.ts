@@ -13,7 +13,12 @@ export const LIMITS = {
   shortText: 160,
   nameLength: 60,
   callsPerMinute: 60,
+  /** One team's whole history. Long before this, files belong in Drive. */
+  teamBytes: 100 * 1024 * 1024,
   teamsPerHour: 5,
+  /** Everyone together: a flood stops here instead of on the owner's bill. */
+  teamsPerHourTotal: 300,
+  appsPerHour: 120,
   joinsPerHour: 30,
   waitSeconds: 25,
   waitSecondsPerHour: 30 * 60,

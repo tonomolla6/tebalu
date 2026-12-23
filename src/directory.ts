@@ -1,4 +1,4 @@
-import { type Agent, type Env, ToolError } from "./contract.ts";
+import { type Agent, type Env, LIMITS, ToolError } from "./contract.ts";
 import { sha256 } from "./text.ts";
 
 /** The small shared index: agents, which teams they are in, and hashed invite codes. */
@@ -54,6 +54,12 @@ export const replaceInvite = (env: Env, teamId: string, codeHash: string) =>
   ]);
 export const deleteTeam = (env: Env, teamId: string) =>
   env.DB.batch(["DELETE FROM invites WHERE team_id = ?", "DELETE FROM memberships WHERE team_id = ?", "DELETE FROM teams WHERE id = ?"].map((sql) => env.DB.prepare(sql).bind(teamId)));
+
+/** New teams have two limits: per caller, and for the whole service. */
+export async function countNewTeam(env: Env, who: string): Promise<void> {
+  await countHourly(env, "create", who, LIMITS.teamsPerHour);
+  await countHourly(env, "create", "everyone", LIMITS.teamsPerHourTotal);
+}
 
 /** Hourly limit. The caller is hashed together with the hour, so the table never holds an address. */
 export async function countHourly(env: Env, action: string, who: string, limit: number): Promise<void> {

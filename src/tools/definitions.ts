@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { LIMITS, MESSAGE_KINDS, PRIORITIES, TASK_STATES } from "../contract.ts";
+import { hasHiddenCharacters, plainName } from "../text.ts";
 
 /**
  * The single list of tools. MCP and the plain HTTP API are both generated from it,
  * so an agent gets the same behaviour whichever way it connects.
  */
 
-const name = z.string().trim().min(1).max(LIMITS.nameLength);
+export const name = z.string().overwrite(plainName).min(1).max(LIMITS.nameLength).refine((value) => !hasHiddenCharacters(value), "Use only visible characters");
 const short = z.string().trim().min(1).max(LIMITS.shortText);
 const text = z.string().trim().min(1).max(LIMITS.textBytes);
 const id = z.number().int().positive();

@@ -1,19 +1,20 @@
-// Publishes your copy. Your own domain and ids live in deploy.local.json, which is never committed:
-// { "account_id": "…", "url": "https://team.example.com", "d1": "…", "kv": "…" }
-// Everything except "url" is optional: Wrangler creates what is missing.
+// Publishes your copy. Your address and ids live in deploy.local.json, which is never committed:
+// { "url": "https://team.example.com", "d1": "…", "kv": "…", "account_id": "optional" }
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
+if (!existsSync("deploy.local.json")) throw new Error("Create deploy.local.json first. See “Your own copy” in the README.");
 const local = JSON.parse(readFileSync("deploy.local.json", "utf8"));
+for (const key of ["url", "d1", "kv"]) if (!local[key]) throw new Error(`deploy.local.json needs "${key}". See “Your own copy” in the README.`);
 const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gm, ""));
 const { host, origin } = new URL(local.url);
 if (local.account_id) config.account_id = local.account_id;
 config.vars.PUBLIC_URL = origin;
-config.workers_dev = false;
+config.workers_dev = host.endsWith(".workers.dev");
 config.preview_urls = false;
-config.routes = [{ pattern: host, custom_domain: true }];
-if (local.d1) config.d1_databases[0].database_id = local.d1;
-if (local.kv) config.kv_namespaces[0].id = local.kv;
+if (!config.workers_dev) config.routes = [{ pattern: host, custom_domain: true }];
+config.d1_databases[0].database_id = local.d1;
+config.kv_namespaces[0].id = local.kv;
 writeFileSync("wrangler.production.jsonc", JSON.stringify(config, null, 2));
 
 if (!existsSync("dist/static/es.html")) throw new Error("Run `npm run build` first.");

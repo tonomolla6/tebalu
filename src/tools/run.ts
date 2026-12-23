@@ -92,7 +92,7 @@ export function runTool(env: Env, agentId: string, name: string, rawArgs: unknow
       const agent = await directory.agentById(env, agentId);
       if (!agent) throw new ToolError("unauthorized", "This connection has expired. Ask your human to connect again.");
       if (name === "create_team") {
-        await directory.countHourly(env, "create", agentId, LIMITS.teamsPerHour);
+        await directory.countNewTeam(env, agentId);
         return createTeam(env, agent, args);
       }
       await directory.countHourly(env, "join", agentId, LIMITS.joinsPerHour);

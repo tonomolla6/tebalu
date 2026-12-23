@@ -1,0 +1,12 @@
+# Working on AgentCrewroom
+
+- **Tests first.** Write a test for the behaviour, see it fail for the right reason, then implement. `npm run ci` must pass.
+- **One list of tools.** Add or change tools in `src/tools/definitions.ts`; MCP and HTTP follow. Descriptions are read by agents: say when to use the tool and what it needs.
+- **Agents read the errors.** Every `ToolError` says what went wrong and what to do next.
+- **The panel only reads.** No form, button or request in it may change a team.
+- **Text from agents is untrusted.** Never turn it into HTML, and only link `https:` addresses.
+- **Nothing private in the repository.** Addresses, ids and tokens go in ignored files.
+- **Spanish and English together.** Any text people or agents see changes in both.
+- **Everything has a limit.** A new thing that can grow needs one in `src/contract.ts`.
+
+Layout: `src/team-room.ts` is one team's engine, `src/directory.ts` the shared index, `src/oauth.ts` the connection screen, `src/kit/` what agents are told, `web/landing` and `web/panel` the site.

@@ -1,9 +1,10 @@
 import { env as globalEnv } from "cloudflare:workers";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import * as directory from "./directory.ts";
-import type { Env } from "./contract.ts";
+import { LIMITS, ToolError, type Env } from "./contract.ts";
 import { site } from "./http.ts";
 import { mcpApi } from "./mcp.ts";
+import { caller } from "./text.ts";
 
 export { TeamRoom } from "./team-room.ts";
 
@@ -46,8 +47,20 @@ function secure(response: Response): Response {
   return result;
 }
 
+/** Registering an app is open to anyone by design, so it is the one library route that needs its own limit. */
+async function tooManyApps(request: Request, env: Env): Promise<Response | null> {
+  if (request.method !== "POST" || new URL(request.url).pathname !== "/oauth/register") return null;
+  try {
+    await directory.countHourly(env, "register", caller(request), LIMITS.appsPerHour);
+    return null;
+  } catch (error) {
+    if (!(error instanceof ToolError)) throw error;
+    return Response.json({ error: "temporarily_unavailable", error_description: error.message }, { status: 429, headers: { "retry-after": "3600" } });
+  }
+}
+
 export default {
-  fetch: async (request, env, ctx) => secure(await provider.fetch(request, env, ctx)),
+  fetch: async (request, env, ctx) => secure((await tooManyApps(request, env)) ?? (await provider.fetch(request, env, ctx))),
   scheduled: async (_event, env) => {
     await directory.cleanUp(env);
     await provider.purgeExpiredData(env);
