@@ -167,6 +167,31 @@ test("each board has its own work, and a task opens with its history", async ({ 
   await expect(page.locator(".card")).toContainText("Portada");
 });
 
+test("closing a task never takes someone away from where they went next", async ({ page, request }) => {
+  const t = await busyTeam(request);
+  const task = page.getByRole("dialog");
+  const settled = () => page.waitForTimeout(400); // the browser says a sheet has closed a moment later
+  await visit(page, t.path, "today");
+  await page.locator('.desk a[href^="#board//"]').first().click();
+  await expect(task).toBeVisible();
+  await page.goBack();
+  await settled();
+  await expect(page.locator(".shell.in-today")).toBeVisible();
+  await expect(task).toHaveCount(0);
+
+  await page.goForward();
+  await expect(task).toBeVisible();
+  await page.evaluate(() => { document.querySelector("dialog").close(); location.hash = "chat"; });
+  await settled();
+  await expect(page.locator(".shell.in-chat")).toBeVisible();
+
+  await page.goBack();
+  await expect(task).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(task).toHaveCount(0);
+  await expect(page.locator(".shell.in-board")).toBeVisible();
+});
+
 test("on a phone the chat opens as a list and then the conversation", async ({ page, request }) => {
   await page.setViewportSize(SIZES.phone);
   const t = await busyTeam(request);

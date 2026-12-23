@@ -28,6 +28,8 @@
   const areas = $derived([...new Set(all.map((x) => x.area).filter(Boolean))]);
   const people = $derived([...new Set(all.map((x) => x.assignee ?? ""))].sort((a, b) => Number(!a) - Number(!b)));
   const link = (name) => `#board/${encodeURIComponent(name)}`;
+  // A sheet also says it has closed when the person has already gone elsewhere: then it must not bring them back.
+  const shut = () => { if (/^#board\/.*\/\d+$/.test(location.hash)) location.hash = link(board?.name ?? ""); };
   const said = (task) => task.history.filter((h) => h.comment).length;
   const progress = (name) => { const list = data.tasks.filter((x) => (x.board ?? "") === name && x.status !== "cancelled"); return [list.filter((x) => x.status === "done").length, list.length]; };
 </script>
@@ -75,7 +77,7 @@
   </Sheet>
 {/if}
 {#if opened}
-  <Sheet title={opened.title} closeLabel={t.task.close} close={() => (location.hash = link(board?.name ?? ""))}>
+  <Sheet title={opened.title} closeLabel={t.task.close} close={shut}>
     <p class="ref"><span>#{opened.id}</span><span class={`state ${opened.status}`}>{t.status[opened.status]}</span>{#if t.priority[opened.priority]}<span class={opened.priority}><Icon name={opened.priority === "high" ? "up" : "low"} size={18} />{t.priority[opened.priority]}</span>{/if}</p>
     {#if opened.status === "blocked"}<p class="why"><Icon name="alert" size={20} /><span>{opened.note}</span></p>{/if}
     <dl class="facts">
