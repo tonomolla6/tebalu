@@ -2,9 +2,10 @@
 export function pieces(text) {
   const found = [];
   let last = 0;
-  for (const match of text.matchAll(/(https:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g)) {
+  for (const match of text.matchAll(/(https:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])|\*\*([^*\n]+)\*\*|`([^`\n]+)`|(?<![\w*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])/g)) {
     if (match.index > last) found.push({ type: "text", text: text.slice(last, match.index) });
-    found.push(match[1] ? { type: "link", text: match[1] } : match[2] ? { type: "bold", text: match[2] } : { type: "code", text: match[3] });
+    const i = match.findIndex((part, n) => n && part);
+    found.push({ type: ["", "link", "bold", "code", "italic"][i], text: match[i] });
     last = match.index + match[0].length;
   }
   if (last < text.length) found.push({ type: "text", text: text.slice(last) });

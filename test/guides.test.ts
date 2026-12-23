@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import clients from "../src/guides/clients.json";
 import { nameOf } from "../src/guides/index.ts";
+// @ts-expect-error The site is plain JavaScript, compiled by Svelte.
+import { pieces } from "../web/shared/text.js";
 import { request } from "./helpers.ts";
 
 const text = async (path: string, accept = "*/*") => {
@@ -25,6 +27,10 @@ describe("the list of apps", () => {
       expect(c.steps.es.length, `${c.id}.steps`).toBe(c.steps.en.length);
       expect(["chat", "cli", "editor", "agent", "automation"], c.id).toContain(c.group);
     }
+  });
+  it("shows no loose formatting marks to a person", () => {
+    for (const c of all) for (const lang of ["es", "en"]) for (const words of [...c.steps[lang], c.plans[lang], c.after[lang], c.caveats[lang], c.instead[lang]])
+      for (const piece of pieces(words)) if (piece.type === "text") expect(piece.text, c.id).not.toMatch(/[*`]/);
   });
   it("never leaves a reader without a way forward", () => {
     for (const c of all) {

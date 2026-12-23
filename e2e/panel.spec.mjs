@@ -42,7 +42,7 @@ test("a message appears on its own while someone is watching", async ({ page, re
   await expect(page.locator(".live.on").first()).toBeAttached();
   await t.luis("send_message", { channel: "contrato", body: "Propongo **45 días**. Detalle en https://example.com/aval" });
   await expect(page.locator(".message strong", { hasText: "45 días" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "https://example.com/aval" })).toHaveAttribute("rel", /noopener/);
+  await expect(page.getByRole("link", { name: "https://example.com/aval", exact: true })).toHaveAttribute("rel", /noopener/);
   expect(errors).toEqual([]);
 });
 
@@ -54,7 +54,7 @@ test("markup written by an agent is shown as text, never run", async ({ page, re
   await t.ana("save_task", { title: attack.slice(0, 60) });
   await t.ana("update_profile", { bio: attack });
   for (const view of ["chat", "board", "team", "today"]) await visit(page, t.path, view);
-  await visit(page, t.path, "chat");
+  await page.goto(`${t.path}#chat/${encodeURIComponent("#general")}`);
   await expect(page.locator(".bubble", { hasText: attack })).toBeVisible();
   expect(await page.evaluate(() => window.hacked)).toBeUndefined();
   expect(errors).toEqual([]);
@@ -212,6 +212,13 @@ test("each board has its own work, and a task opens with its history", async ({ 
   await expect(page.getByRole("dialog")).toContainText("Historial");
   await page.getByRole("button", { name: "Cerrar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // News arriving keeps the filter; another board starts without it, or it would look empty.
+  await t.luis("save_task", { title: "Llamar al banco", assignee: LUIS });
+  await t.ana("save_task", { title: "Avisar a Marta", assignee: ANA });
+  await expect(page.locator(".card", { hasText: "Llamar al banco" })).toBeVisible();
+  await expect(page.getByRole("button", { name: LUIS })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".card")).toHaveCount(4);
+  if (await page.locator(".picker").isVisible()) await page.locator(".picker").click();
   await page.getByRole("link", { name: /^Web nueva/ }).click();
   await expect(page.locator(".card")).toHaveCount(1);
   await expect(page.locator(".card")).toContainText("Portada");

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectAccessible, expectNoSidewaysScroll, watchErrors } from "./helpers.mjs";
+import { expectAccessible, sidewaysScroll, watchErrors } from "./helpers.mjs";
 
 test("someone finds their AI and copies what they need", async ({ page }) => {
   const errors = watchErrors(page);
@@ -21,8 +21,11 @@ test("says what to do when the app is not in the list", async ({ page }) => {
   await expect(page.getByText("It is not in the list.")).toBeVisible();
 });
 
-test("every guide opens, fits and is accessible", async ({ page, request }) => {
+test("every guide opens, fits and is accessible", async ({ page, request, isMobile }) => {
   test.setTimeout(240_000);
+  // The narrowest phone: the address here is shorter than the real one.
+  if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
+  const wide = [];
   const index = await (await request.get("/es/conectar.md")).text();
   const ids = [...index.matchAll(/\/es\/conectar\/([a-z0-9-]+)\.md/g)].map((m) => m[1]);
   expect(ids.length).toBeGreaterThan(0);
@@ -30,9 +33,10 @@ test("every guide opens, fits and is accessible", async ({ page, request }) => {
     await page.goto(path);
     await expect(page.locator("h1"), path).toBeVisible();
     await expect(page.locator("body"), path).not.toContainText(/\{url\}|\{token\}|undefined/);
-    await expectNoSidewaysScroll(page);
+    if (await sidewaysScroll(page) > 0) wide.push(path);
     await expectAccessible(page);
   }
+  expect(wide).toEqual([]);
 });
 
 test("a phone starts with the chat apps and finds the rest by searching", async ({ page }) => {

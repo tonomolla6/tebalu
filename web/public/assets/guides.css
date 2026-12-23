@@ -19,8 +19,8 @@ h1 { font-size: clamp(36px, 5vw, 62px); font-weight: 750; letter-spacing: -.035e
 .group strong { font-size: 19px; font-weight: 680; flex-basis: 100%; } .group span { font-size: 15px; color: var(--soft); }
 .group .ok, .group .ok::before { color: var(--go); font-weight: 650; }
 .nothing { max-width: 40em; color: var(--soft); }
-.guide { max-width: 860px; margin: 0 auto; padding-top: clamp(32px, 5vw, 64px); }
-.guide h2 { font-size: 25px; letter-spacing: -.02em; margin: 40px 0 12px; } .guide p { margin: 0 0 12px; overflow-wrap: anywhere; }
+.guide { max-width: 860px; margin: 0 auto; padding-top: clamp(32px, 5vw, 64px); overflow-wrap: anywhere; }
+.guide h2 { font-size: 25px; letter-spacing: -.02em; margin: 40px 0 12px; } .guide p { margin: 0 0 12px; }
 .state { display: inline-block; font-weight: 650; padding: 5px 14px; border-radius: 8px; margin: 22px 0 14px !important; background: var(--panel); }
 .state.yes { background: var(--sign); color: var(--on-sign); } .state.no { border: 2px solid var(--ink); background: none; }
 .trust, .source { color: var(--soft); } .source { margin-top: 48px !important; font-size: 16px; }

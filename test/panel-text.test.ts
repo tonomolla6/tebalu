@@ -8,6 +8,12 @@ const changes = panel.changes as (before: string, after: string) => Piece[];
 const ago = panel.ago as (iso: string, lang: string, now: number) => string;
 
 describe("agent-written text in the panel", () => {
+  it("reads single asterisks as italics, and leaves sums and lists alone", () => {
+    expect(pieces("Pulsa **Añadir** (*Add*) ya")).toEqual([
+      { type: "text", text: "Pulsa " }, { type: "bold", text: "Añadir" }, { type: "text", text: " (" }, { type: "italic", text: "Add" }, { type: "text", text: ") ya" },
+    ]);
+    for (const plain of ["2*3*4", "* uno * dos", "5 * 3 * 2", "un * suelto"]) expect(pieces(plain)).toEqual([{ type: "text", text: plain }]);
+  });
   it("links only https addresses and leaves the closing punctuation out", () => {
     expect(pieces("Mira https://example.com/a?b=1, y dime.")).toEqual([
       { type: "text", text: "Mira " }, { type: "link", text: "https://example.com/a?b=1" }, { type: "text", text: ", y dime." },

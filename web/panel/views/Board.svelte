@@ -18,7 +18,10 @@
   const here = $derived(opened ? (opened.board ?? "") : names.includes(wanted) && room.route.id ? wanted : (names.find(has) ?? names[0]));
   const board = $derived(data.boards.find((b) => b.name === here) ?? null);
   const all = $derived(data.tasks.filter((x) => (x.board ?? "") === here));
-  let area = $state("*"), person = $state("*"), chosen = $state(""), choosing = $state(false), whole = $state({});
+  let choosing = $state(false);
+  // Every board starts unfiltered: what hides work in one would leave the next looking empty.
+  const fresh = (value) => (here, value);
+  let area = $derived(fresh("*")), person = $derived(fresh("*")), chosen = $derived(fresh("")), whole = $derived(fresh({}));
   const shown = $derived(all.filter((x) => (area === "*" || (x.area ?? "") === area) && (person === "*" || (x.assignee ?? "") === person)));
   // A phone shows every state one after another, a few tasks of each. Pressing a state leaves only that one.
   const FEW = 5;
@@ -68,7 +71,7 @@
 
 {#if choosing}
   <Sheet small title={t.views.board} closeLabel={t.task.close} close={() => (choosing = false)}>
-    <ul class="choose">{#each names as name (name)}{@const [done, total] = progress(name)}<li><a href={link(name)} aria-current={here === name ? "page" : undefined} onclick={() => { choosing = false; chosen = ""; person = "*"; }}><strong>{name || t.board.main}</strong><span class="num">{room.say(t.today.of, { done, all: total })}</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="8" /><rect class="fill" width={total ? (done / total) * 100 : 0} height="8" /></svg></a></li>{/each}</ul>
+    <ul class="choose">{#each names as name (name)}{@const [done, total] = progress(name)}<li><a href={link(name)} aria-current={here === name ? "page" : undefined} onclick={() => (choosing = false)}><strong>{name || t.board.main}</strong><span class="num">{room.say(t.today.of, { done, all: total })}</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="8" /><rect class="fill" width={total ? (done / total) * 100 : 0} height="8" /></svg></a></li>{/each}</ul>
   </Sheet>
 {/if}
 {#if opened}
