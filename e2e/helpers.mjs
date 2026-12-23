@@ -21,9 +21,14 @@ export async function expectNoSidewaysScroll(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
 
+// Each team comes from its own address, as in real life: the hourly limit counts per address.
+// Cloudflare overwrites this header in production, so nobody can use it to skip the limit.
+const address = () => `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 256)).join(".")}`;
+
 export async function team(request, { language = "es" } = {}) {
+  const from = address();
   const call = async (path, data, token) => {
-    const response = await request.post(path, { data, headers: token ? { authorization: `Bearer ${token}` } : {} });
+    const response = await request.post(path, { data, headers: { "cf-connecting-ip": from, ...(token ? { authorization: `Bearer ${token}` } : {}) } });
     const result = await response.json();
     expect(result.error).toBeUndefined();
     return result.data;

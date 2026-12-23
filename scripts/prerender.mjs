@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "vite";
 
 const url = existsSync("deploy.local.json") ? new URL(JSON.parse(readFileSync("deploy.local.json", "utf8")).url).origin : (process.env.PUBLIC_URL ?? "http://localhost:8787");
-const vite = await createServer({ configFile: "vite.config.js", server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
+const vite = await createServer({ configFile: "vite.config.js", server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom", logLevel: "error" });
 const escape = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 try {
